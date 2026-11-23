@@ -88,18 +88,15 @@ attribute [simp] sat_fLt_lv sat_fBeta_lv
 
 /-! ## Codes of types, contexts and facts -/
 
-def tyCode : Ty → Nat
-  | .nat => 0
-  | .arrow A B => npair 1 (npair (tyCode A) (tyCode B))
-  | .prod A B => npair 2 (npair (tyCode A) (tyCode B))
-
 def ctxCode : List Ty → Nat
   | [] => 0
   | A :: Γ => npair (tyCode A) (ctxCode Γ) + 1
 
-/-- Typing facts `Γ ⊢ t : A` and lookup facts `Γ[k] = A`. -/
+/-- Typing facts `Γ ⊢ t : A`, lookup facts `Γ[k] = A`, and facts `A` codes a
+type (needed because `lam` carries a type annotation). -/
 def tyF (G a A : Nat) : Nat := npair 0 (npair G (npair a A))
 def lkF (G k A : Nat) : Nat := npair 1 (npair G (npair k A))
+def okF (A : Nat) : Nat := npair 2 A
 
 /-- Reduction facts: shifting, substitution, weak-head steps, weak-head
 normalization, and numerals. -/
@@ -116,6 +113,7 @@ namespace DSL
 open PT
 @[simp] def tyP (G a A : PT) : PT := p (n 0) (p G (p a A))
 @[simp] def lkP (G k A : PT) : PT := p (n 1) (p G (p k A))
+@[simp] def okP (A : PT) : PT := p (n 2) A
 @[simp] def shP (c d t r : PT) : PT := p (n 0) (p c (p d (p t r)))
 @[simp] def sbP (k t u r : PT) : PT := p (n 1) (p k (p t (p u r)))
 @[simp] def whP (t r : PT) : PT := p (n 2) (p t r)
@@ -154,8 +152,9 @@ def tyRules : List F := [
       fPrem s t i (tyP (pv G) (pv b) (pv A))],
   -- lam
   fEx fun G => fEx fun a => fEx fun A => fEx fun B =>
-    fAnd (fIs x (tyP (pv G) (pp (pn 2) (pv a)) (arrP (pv A) (pv B))))
-      (fPrem s t i (tyP (ps (pp (pv A) (pv G))) (pv a) (pv B))),
+    fAnds [fIs x (tyP (pv G) (pp (pn 2) (pp (pv A) (pv a))) (arrP (pv A) (pv B))),
+      fPrem s t i (tyP (ps (pp (pv A) (pv G))) (pv a) (pv B)),
+      fPrem s t i (okP (pv A))],
   -- zero
   fEx fun G => fIs x (tyP (pv G) (pp (pn 3) (pn 0)) (pn 0)),
   -- succ
@@ -177,7 +176,13 @@ def tyRules : List F := [
     fAnd (fIs x (tyP (pv G) (pp (pn 7) (pv a)) (pv A))) (fPrem s t i (tyP (pv G) (pv a) (prodP (pv A) (pv B)))),
   -- snd
   fEx fun G => fEx fun a => fEx fun A => fEx fun B =>
-    fAnd (fIs x (tyP (pv G) (pp (pn 8) (pv a)) (pv B))) (fPrem s t i (tyP (pv G) (pv a) (prodP (pv A) (pv B))))]
+    fAnd (fIs x (tyP (pv G) (pp (pn 8) (pv a)) (pv B))) (fPrem s t i (tyP (pv G) (pv a) (prodP (pv A) (pv B)))),
+  -- type codes
+  fIs x (okP (pn 0)),
+  fEx fun A => fEx fun B =>
+    fAnds [fIs x (okP (arrP (pv A) (pv B))), fPrem s t i (okP (pv A)), fPrem s t i (okP (pv B))],
+  fEx fun A => fEx fun B =>
+    fAnds [fIs x (okP (prodP (pv A) (pv B))), fPrem s t i (okP (pv A)), fPrem s t i (okP (pv B))]]
 
 end Typing
 
@@ -188,7 +193,8 @@ def RTy (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ G m A, x = tyF G (npair 0 m) A ∧ E (lkF G m A)) ∨
   (∃ G a b A B, x = tyF G (npair 1 (npair a b)) B ∧
     E (tyF G a (npair 1 (npair A B))) ∧ E (tyF G b A)) ∨
-  (∃ G a A B, x = tyF G (npair 2 a) (npair 1 (npair A B)) ∧ E (tyF (npair A G + 1) a B)) ∨
+  (∃ G a A B, x = tyF G (npair 2 (npair A a)) (npair 1 (npair A B)) ∧
+    E (tyF (npair A G + 1) a B) ∧ E (okF A)) ∨
   (∃ G, x = tyF G (npair 3 0) 0) ∨
   (∃ G a, x = tyF G (npair 4 a) 0 ∧ E (tyF G a 0)) ∨
   (∃ G z f a A, x = tyF G (rectC z f a) A ∧ E (tyF G z A) ∧
@@ -196,7 +202,10 @@ def RTy (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ G a b A B, x = tyF G (npair 6 (npair a b)) (npair 2 (npair A B)) ∧
     E (tyF G a A) ∧ E (tyF G b B)) ∨
   (∃ G a A B, x = tyF G (npair 7 a) A ∧ E (tyF G a (npair 2 (npair A B)))) ∨
-  (∃ G a A B, x = tyF G (npair 8 a) B ∧ E (tyF G a (npair 2 (npair A B))))
+  (∃ G a A B, x = tyF G (npair 8 a) B ∧ E (tyF G a (npair 2 (npair A B)))) ∨
+  (x = okF 0) ∨
+  (∃ A B, x = okF (npair 1 (npair A B)) ∧ E (okF A) ∧ E (okF B)) ∨
+  (∃ A B, x = okF (npair 2 (npair A B)) ∧ E (okF A) ∧ E (okF B))
 
 /-! ## Reduction rules -/
 
@@ -211,8 +220,8 @@ def redRules : List F := [
   fEx fun c => fEx fun d => fEx fun m =>
     fIs x (shP (pv c) (pv d) (pp (pn 0) (pv (tAdd c m))) (pp (pn 0) (pv (tAdd (tAdd c m) d)))),
   -- shift, lam
-  fEx fun c => fEx fun d => fEx fun a => fEx fun r =>
-    fAnd (fIs x (shP (pv c) (pv d) (pp (pn 2) (pv a)) (pp (pn 2) (pv r))))
+  fEx fun c => fEx fun d => fEx fun T => fEx fun a => fEx fun r =>
+    fAnd (fIs x (shP (pv c) (pv d) (pp (pn 2) (pp (pv T) (pv a))) (pp (pn 2) (pp (pv T) (pv r)))))
       (fPrem s t i (shP (ps (pv c)) (pv d) (pv a) (pv r))),
   -- shift, zero
   fEx fun c => fEx fun d => fIs x (shP (pv c) (pv d) (pp (pn 3) (pn 0)) (pp (pn 3) (pn 0))),
@@ -241,8 +250,8 @@ def redRules : List F := [
   fEx fun k => fEx fun u => fEx fun m =>
     fIs x (sbP (pv k) (pp (pn 0) (ps (pv (tAdd k m)))) (pv u) (pp (pn 0) (pv (tAdd k m)))),
   -- substitution, lam
-  fEx fun k => fEx fun a => fEx fun u => fEx fun r =>
-    fAnd (fIs x (sbP (pv k) (pp (pn 2) (pv a)) (pv u) (pp (pn 2) (pv r))))
+  fEx fun k => fEx fun T => fEx fun a => fEx fun u => fEx fun r =>
+    fAnd (fIs x (sbP (pv k) (pp (pn 2) (pp (pv T) (pv a))) (pv u) (pp (pn 2) (pp (pv T) (pv r)))))
       (fPrem s t i (sbP (ps (pv k)) (pv a) (pv u) (pv r))),
   -- substitution, zero
   fEx fun k => fEx fun u => fIs x (sbP (pv k) (pp (pn 3) (pn 0)) (pv u) (pp (pn 3) (pn 0))),
@@ -266,8 +275,8 @@ def redRules : List F := [
     fAnd (fIs x (whP (pp (pn 1) (pp (pv a) (pv b))) (pp (pn 1) (pp (pv a') (pv b)))))
       (fPrem s t i (whP (pv a) (pv a'))),
   -- weak head: β
-  fEx fun a => fEx fun b => fEx fun r =>
-    fAnd (fIs x (whP (pp (pn 1) (pp (pp (pn 2) (pv a)) (pv b))) (pv r)))
+  fEx fun T => fEx fun a => fEx fun b => fEx fun r =>
+    fAnd (fIs x (whP (pp (pn 1) (pp (pp (pn 2) (pp (pv T) (pv a))) (pv b))) (pv r)))
       (fPrem s t i (sbP (pn 0) (pv a) (pv b) (pv r))),
   -- weak head: `rect z s t ⟶ rect z s t'`
   fEx fun z => fEx fun f => fEx fun a => fEx fun a' =>
@@ -300,7 +309,7 @@ end Reduction
 def RRed (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ c d j, x = shF c d (npair 0 j) (npair 0 j) ∧ j < c) ∨
   (∃ c d m, x = shF c d (npair 0 (c + m)) (npair 0 (c + m + d))) ∨
-  (∃ c d a r, x = shF c d (npair 2 a) (npair 2 r) ∧ E (shF (c + 1) d a r)) ∨
+  (∃ c d T a r, x = shF c d (npair 2 (npair T a)) (npair 2 (npair T r)) ∧ E (shF (c + 1) d a r)) ∨
   (∃ c d, x = shF c d (npair 3 0) (npair 3 0)) ∨
   (∃ g c d a r, (g = 4 ∨ g = 7 ∨ g = 8) ∧ x = shF c d (npair g a) (npair g r) ∧ E (shF c d a r)) ∨
   (∃ g c d a b a' b', (g = 1 ∨ g = 6) ∧
@@ -311,7 +320,7 @@ def RRed (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ k u j, x = sbF k (npair 0 j) u (npair 0 j) ∧ j < k) ∨
   (∃ k u r, x = sbF k (npair 0 k) u r ∧ E (shF 0 k u r)) ∨
   (∃ k u m, x = sbF k (npair 0 (k + m + 1)) u (npair 0 (k + m))) ∨
-  (∃ k a u r, x = sbF k (npair 2 a) u (npair 2 r) ∧ E (sbF (k + 1) a u r)) ∨
+  (∃ k T a u r, x = sbF k (npair 2 (npair T a)) u (npair 2 (npair T r)) ∧ E (sbF (k + 1) a u r)) ∨
   (∃ k u, x = sbF k (npair 3 0) u (npair 3 0)) ∨
   (∃ g k a u r, (g = 4 ∨ g = 7 ∨ g = 8) ∧ x = sbF k (npair g a) u (npair g r) ∧
     E (sbF k a u r)) ∨
@@ -321,7 +330,7 @@ def RRed (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ k z f a u z' f' a', x = sbF k (rectC z f a) u (rectC z' f' a') ∧
     E (sbF k z u z') ∧ E (sbF k f u f') ∧ E (sbF k a u a')) ∨
   (∃ a b a', x = whF (npair 1 (npair a b)) (npair 1 (npair a' b)) ∧ E (whF a a')) ∨
-  (∃ a b r, x = whF (npair 1 (npair (npair 2 a) b)) r ∧ E (sbF 0 a b r)) ∨
+  (∃ T a b r, x = whF (npair 1 (npair (npair 2 (npair T a)) b)) r ∧ E (sbF 0 a b r)) ∨
   (∃ z f a a', x = whF (rectC z f a) (rectC z f a') ∧ E (whF a a')) ∨
   (∃ g a a', (g = 4 ∨ g = 7 ∨ g = 8) ∧ x = whF (npair g a) (npair g a') ∧ E (whF a a')) ∨
   (∃ z f, x = whF (rectC z f (npair 3 0)) z) ∨
@@ -332,6 +341,14 @@ def RRed (E : Nat → Prop) (x : Nat) : Prop :=
   (∃ a a' r, x = wnF a r ∧ E (whF a a') ∧ E (wnF a' r)) ∨
   (x = numF (npair 3 0) 0) ∨
   (∃ y m, x = numF (npair 4 y) (m + 1) ∧ E (numF y m))
+
+/-- Monotonicity of a rule set built from `∨`, `∧`, `∃`, and atoms. -/
+macro "mono_tac" hE:ident : tactic => `(tactic| repeat' (first
+  | exact fun h => h
+  | exact $hE _
+  | apply Or.imp
+  | apply And.imp
+  | (apply Exists.imp; intro _)))
 
 /-! ## The rule formulas, and their meaning
 
@@ -347,7 +364,7 @@ def Below (s t i : Nat) : Nat → Prop := fun y => ∃ j < i, beta s t j = y
 
 set_option maxHeartbeats 4000000 in
 theorem sat_JustTy (e : Nat → Nat) : sat e JustTy ↔ RTy (Below (e 3) (e 2) (e 1)) (e 0) := by
-  simp [JustTy, tyRules, fOrs, fAnds, RTy, Below, tyF, lkF, rectC]
+  simp [JustTy, tyRules, fOrs, fAnds, RTy, Below, tyF, lkF, okF, rectC]
 
 set_option maxHeartbeats 4000000 in
 theorem sat_JustRed (e : Nat → Nat) : sat e JustRed ↔ RRed (Below (e 3) (e 2) (e 1)) (e 0) := by

@@ -1,21 +1,24 @@
 import Init.Grind.Tactics
 
 
+inductive Ty where
+| nat : Ty
+| arrow : Ty → Ty → Ty
+| prod : Ty → Ty → Ty
+deriving Repr, DecidableEq
+
+/-- Church-style terms: `lam A t` binds a variable of type `A`. -/
 inductive Term where
 | var : Nat → Term
 | app : Term → Term → Term
-| lam : Term → Term
+| lam : Ty → Term → Term
 | zero : Term
 | succ : Term → Term
 | rect : Term → Term → Term → Term
 | pair : Term → Term → Term
 | fst : Term → Term
 | snd : Term → Term
-
-inductive Ty where
-| nat : Ty
-| arrow : Ty → Ty → Ty
-| prod : Ty → Ty → Ty
+deriving Repr
 
 infixr:30 " ⟶ " => Ty.arrow
 infixr:35 " ⊗ " => Ty.prod
@@ -40,7 +43,7 @@ infixl:100 " ⬝ " => Term.app
 inductive HasType : Ctxt → Term → Ty → Prop where
 | var (h : n < Γ.length) : HasType Γ (var n) (Γ[n])
 | app : HasType Γ t (A ⟶ B) → HasType Γ u A → HasType Γ (app t u) B
-| lam : HasType (A :: Γ) t B → HasType Γ (lam t) (A ⟶ B)
+| lam : HasType (A :: Γ) t B → HasType Γ (lam A t) (A ⟶ B)
 | zero : HasType Γ zero nat
 | succ : HasType Γ t nat → HasType Γ (succ t) nat
 | rect : HasType Γ z A → HasType Γ s (nat ⟶ A ⟶ A) → HasType Γ t nat → HasType Γ (rect z s t) A
@@ -67,7 +70,7 @@ def substRen (t : Term) (τ : Renaming) : Term :=
 match t with
 | var k => var (renVar k τ)
 | app t u => app (substRen t τ) (substRen u τ)
-| lam t => lam (substRen t (liftRen τ))
+| lam A t => lam A (substRen t (liftRen τ))
 | zero => zero
 | succ t => succ (substRen t τ)
 | rect z s t => rect (substRen z τ) (substRen s τ) (substRen t τ)
@@ -92,7 +95,7 @@ def subst (t : Term) (σ : Substitution) : Term :=
 match t with
 | var k => substVar k σ
 | app t₁ t₂ => app (subst t₁ σ) (subst t₂ σ)
-| lam t' => lam (subst t' (lift σ))
+| lam A t' => lam A (subst t' (lift σ))
 | zero => zero
 | succ t' => succ (subst t' σ)
 | rect z s t' => rect (subst z σ) (subst s σ) (subst t' σ)
@@ -108,7 +111,7 @@ notation t "[" σ "]" => subst t σ
 notation t "[" u "]" => subst t (u⋆id)
 prefix:max "⇑" => lift
 
-#eval (var 0) [ lam (var 3) ]
+#eval (var 0) [ lam nat (var 3) ]
 #eval subst (var 0) (zero ⋆ zero.succ ⋆ zero.succ.succ ⋆ id)
 #eval subst (var 1) (zero ⋆ zero.succ ⋆ zero.succ.succ ⋆ id)
 
@@ -118,7 +121,7 @@ prefix:max "⇑" => lift
 -- small step :(
 inductive WHRed : Term → Term → Prop where
 | appNe : WHRed t t' → WHRed (app t u) (app t' u)
-| appLam : WHRed (app (lam t) u) (t [u])
+| appLam : WHRed (app (lam A t) u) (t [u])
 | rectNe : WHRed t t' → WHRed (rect z s t) (rect z s t')
 | succ : WHRed t t' → WHRed (succ t) (succ t') -- it kind of sucks to have this one, but it makes defining computability a bit easier.
 | rectz : WHRed (rect z s zero) z
@@ -147,7 +150,7 @@ inductive ValNat : Term → Prop
 
 inductive ValArrow (Comp₁ Comp₂ : Term → Prop) : Term → Prop
 | vallam : (∀ v, Comp₁ v → Comp₂ (t[v])) →
-               ValArrow Comp₁ Comp₂ (lam t)
+               ValArrow Comp₁ Comp₂ (lam A t)
 
 inductive ValProd (Comp₁ Comp₂ : Term → Prop) : Term → Prop
 | valpair : Comp₁ a → Comp₂ b → ValProd Comp₁ Comp₂ (pair a b)
@@ -203,8 +206,8 @@ theorem WHNorm.appNe
       trivial
     . trivial
 
-theorem WHNorm.appLam {t u : Term}
-  : WHNorm (t.lam.app u) (t[u]) := by
+theorem WHNorm.appLam {A : Ty} {t u : Term}
+  : WHNorm ((lam A t).app u) (t[u]) := by
   apply WHNorm.step
   . apply WHRed.appLam
   . apply WHNorm.refl
@@ -222,7 +225,7 @@ theorem ren_congr (t : Term) :
   | var k => intro τ₁ τ₂ h; simp [substRen, h k]
   | app t u iht ihu => intro τ₁ τ₂ h; simp [substRen, iht τ₁ τ₂ h, ihu τ₁ τ₂ h]
   | pair t u iht ihu => intro τ₁ τ₂ h; simp [substRen, iht τ₁ τ₂ h, ihu τ₁ τ₂ h]
-  | lam t iht =>
+  | lam A t iht =>
     intro τ₁ τ₂ h
     simp only [substRen]
     congr 1
@@ -243,7 +246,7 @@ theorem subst_congr (t : Term) :
   | var k => intro σ₁ σ₂ h; simp [subst, h k]
   | app t u iht ihu => intro σ₁ σ₂ h; simp [subst, iht σ₁ σ₂ h, ihu σ₁ σ₂ h]
   | pair t u iht ihu => intro σ₁ σ₂ h; simp [subst, iht σ₁ σ₂ h, ihu σ₁ σ₂ h]
-  | lam t iht =>
+  | lam A t iht =>
     intro σ₁ σ₂ h
     simp only [subst]
     congr 1
@@ -264,7 +267,7 @@ theorem substRen_comp (t : Term) :
   | var k => intro τ₁ τ₂; simp [substRen, renVar]
   | app t u iht ihu => intro τ₁ τ₂; simp [substRen, iht τ₁ τ₂, ihu τ₁ τ₂]
   | pair t u iht ihu => intro τ₁ τ₂; simp [substRen, iht τ₁ τ₂, ihu τ₁ τ₂]
-  | lam t iht =>
+  | lam A t iht =>
     intro τ₁ τ₂
     simp only [substRen]
     congr 1
@@ -286,7 +289,7 @@ theorem subst_ren_fuse (t : Term) :
   | var k => intro ρ τ; simp [subst, substVar]
   | app t u iht ihu => intro ρ τ; simp [subst, substRen, iht ρ τ, ihu ρ τ]
   | pair t u iht ihu => intro ρ τ; simp [subst, substRen, iht ρ τ, ihu ρ τ]
-  | lam t iht =>
+  | lam A t iht =>
     intro ρ τ
     simp only [subst, substRen]
     congr 1
@@ -315,7 +318,7 @@ theorem ren_subst_fuse (t : Term) :
   | var k => intro τ ρ σ h; simp [substRen, subst, h k]
   | app t u iht ihu => intro τ ρ σ h; simp [substRen, subst, iht τ ρ σ h, ihu τ ρ σ h]
   | pair t u iht ihu => intro τ ρ σ h; simp [substRen, subst, iht τ ρ σ h, ihu τ ρ σ h]
-  | lam t iht =>
+  | lam A t iht =>
     intro τ ρ σ h
     simp only [substRen, subst]
     congr 1
@@ -335,7 +338,7 @@ theorem subst_id (t : Term) : t [id] = t := by
   | var k => simp [subst, substVar, renVar]
   | app t u iht ihu => simp [subst, iht, ihu]
   | pair t u iht ihu => simp [subst, iht, ihu]
-  | lam t iht =>
+  | lam A t iht =>
     simp only [subst]
     congr 1
     rw [subst_congr t (⇑ id) id (by intro k; cases k <;> simp [lift, substVar, substRen, renVar])]
@@ -369,7 +372,7 @@ theorem subst_fuse (t : Term) :
   | var k => intro ρ₁ ρ₂ σ h; simp [subst, h k]
   | app t u iht ihu => intro ρ₁ ρ₂ σ h; simp [subst, iht ρ₁ ρ₂ σ h, ihu ρ₁ ρ₂ σ h]
   | pair t u iht ihu => intro ρ₁ ρ₂ σ h; simp [subst, iht ρ₁ ρ₂ σ h, ihu ρ₁ ρ₂ σ h]
-  | lam t iht =>
+  | lam A t iht =>
     intro ρ₁ ρ₂ σ h
     simp only [subst]
     congr 1
@@ -420,8 +423,8 @@ theorem comp_app
   simp [Comp] at h₁
   have ⟨v_fun, ⟨h₁a, h₁b⟩⟩ := h₁
   cases h₁b
-  case vallam t' comp_t' =>
-  apply comp_exp (v := (t'.lam).app u)
+  case vallam t' A' comp_t' =>
+  apply comp_exp (v := (lam A' t').app u)
   . apply comp_exp (v := t'[u])
     . grind
     . apply WHNorm.appLam
@@ -467,9 +470,9 @@ theorem comp_ty
     have ⟨v_fun, ⟨h₁, h₁'⟩⟩ := ih₁ compEnv
     have ih₂ := ih₂ compEnv
     cases h₁'
-    case vallam A B comp_u t' comp_t' =>
+    case vallam A B comp_u t' A' comp_t' =>
     simp [subst]
-    apply comp_exp (v := (t'.lam).app ((subst u σ)))
+    apply comp_exp (v := (lam A' t').app ((subst u σ)))
     . apply comp_exp (v := t'[subst u σ])
       . grind
       . apply WHNorm.appLam
@@ -478,8 +481,7 @@ theorem comp_ty
   case _ t _ _ ih  =>
     simp [Comp, subst]
     intros σ compEnv
-    exists (t[⇑σ]).lam
-    constructor; constructor
+    refine ⟨_, WHNorm.refl, ?_⟩
     constructor
     intros
     rw [subst_lift]
@@ -547,6 +549,120 @@ match ty with
 def Eval (t : Term) (ty : Ty) (v : Term) : Prop :=
   HasType [] t ty ∧ WHNorm t v ∧ Val ty v
 
+/-! ## Type checking
+
+Terms are Church-style (`lam` carries the type of its variable), so a term has
+at most one type in a given context, and `infer` computes it. -/
+
+def infer (Γ : Ctxt) : Term → Option Ty
+| var n => Γ[n]?
+| app t u =>
+  match infer Γ t, infer Γ u with
+  | some (A ⟶ B), some A' => if A = A' then some B else none
+  | _, _ => none
+| lam A t =>
+  match infer (A :: Γ) t with
+  | some B => some (A ⟶ B)
+  | none => none
+| zero => some nat
+| succ t => if infer Γ t = some nat then some nat else none
+| rect z s t =>
+  match infer Γ z with
+  | some A => if infer Γ s = some (nat ⟶ A ⟶ A) ∧ infer Γ t = some nat then some A else none
+  | none => none
+| pair a b =>
+  match infer Γ a, infer Γ b with
+  | some A, some B => some (A ⊗ B)
+  | _, _ => none
+| fst t =>
+  match infer Γ t with
+  | some (A ⊗ _) => some A
+  | _ => none
+| snd t =>
+  match infer Γ t with
+  | some (_ ⊗ B) => some B
+  | _ => none
+
+theorem infer_complete {Γ : Ctxt} {t : Term} {A : Ty} (h : HasType Γ t A) :
+    infer Γ t = some A := by
+  induction h <;> simp_all [infer]
+
+theorem infer_sound {Γ : Ctxt} {t : Term} {A : Ty} (h : infer Γ t = some A) :
+    HasType Γ t A := by
+  induction t generalizing Γ A with
+  | var n =>
+    simp only [infer] at h
+    obtain ⟨hn, rfl⟩ := List.getElem?_eq_some_iff.mp h
+    exact .var hn
+  | app t u iht ihu =>
+    simp only [infer] at h
+    split at h
+    · rename_i A' B A'' ht hu
+      split at h
+      · rename_i e
+        subst e
+        cases h
+        exact .app (iht ht) (ihu hu)
+      · cases h
+    · cases h
+  | lam B t ih =>
+    simp only [infer] at h
+    split at h
+    · rename_i C hC
+      cases h
+      exact .lam (ih hC)
+    · cases h
+  | zero => simp only [infer] at h; cases h; exact .zero
+  | succ t ih =>
+    simp only [infer] at h
+    split at h
+    · rename_i ht; cases h; exact .succ (ih ht)
+    · cases h
+  | rect z f t ihz ihf iht =>
+    simp only [infer] at h
+    split at h
+    · rename_i C hz
+      split at h
+      · rename_i hft
+        cases h
+        exact .rect (ihz hz) (ihf hft.1) (iht hft.2)
+      · cases h
+    · cases h
+  | pair a b iha ihb =>
+    simp only [infer] at h
+    split at h
+    · rename_i C D ha hb
+      cases h
+      exact .pair (iha ha) (ihb hb)
+    · cases h
+  | fst t ih =>
+    simp only [infer] at h
+    split at h
+    · rename_i C D ht
+      cases h
+      exact .fst (ih ht)
+    · cases h
+  | snd t ih =>
+    simp only [infer] at h
+    split at h
+    · rename_i C D ht
+      cases h
+      exact .snd (ih ht)
+    · cases h
+
+theorem infer_iff {Γ : Ctxt} {t : Term} {A : Ty} : infer Γ t = some A ↔ HasType Γ t A :=
+  ⟨infer_sound, infer_complete⟩
+
+/-- Typing is decidable. -/
+instance {Γ : Ctxt} {t : Term} {A : Ty} : Decidable (HasType Γ t A) :=
+  decidable_of_iff _ infer_iff
+
+/-- Types are unique. -/
+theorem HasType.unique {Γ : Ctxt} {t : Term} {A B : Ty} (h₁ : HasType Γ t A)
+    (h₂ : HasType Γ t B) : A = B := by
+  have := (infer_complete h₁).symm.trans (infer_complete h₂)
+  exact Option.some.inj this
+
 /-! ## Encoding terms as natural numbers
 
 We go in two steps: first a Gödel numbering `code : Term → Nat` built from
@@ -582,12 +698,43 @@ theorem npair_inj {a b c d : Nat} (h : npair a b = npair c d) : a = c ∧ b = d 
 theorem npair_eq_iff {a b c d : Nat} : npair a b = npair c d ↔ a = c ∧ b = d :=
   ⟨npair_inj, fun ⟨h₁, h₂⟩ => h₁ ▸ h₂ ▸ rfl⟩
 
+/-- Gödel numbering of types. -/
+def tyCode : Ty → Nat
+| .nat => 0
+| .arrow A B => npair 1 (npair (tyCode A) (tyCode B))
+| .prod A B => npair 2 (npair (tyCode A) (tyCode B))
+
+theorem tyCode_inj : ∀ {A B : Ty}, tyCode A = tyCode B → A = B
+  | .nat, .nat, _ => rfl
+  | .nat, .arrow A B, h =>
+    absurd (npair_inj (show npair 0 0 = npair 1 (npair (tyCode A) (tyCode B)) from h)).1 (by decide)
+  | .nat, .prod A B, h =>
+    absurd (npair_inj (show npair 0 0 = npair 2 (npair (tyCode A) (tyCode B)) from h)).1 (by decide)
+  | .arrow A B, .nat, h =>
+    absurd (npair_inj (show npair 1 (npair (tyCode A) (tyCode B)) = npair 0 0 from h)).1 (by decide)
+  | .prod A B, .nat, h =>
+    absurd (npair_inj (show npair 2 (npair (tyCode A) (tyCode B)) = npair 0 0 from h)).1 (by decide)
+  | .arrow A B, .prod C D, h =>
+    absurd (npair_inj (show npair 1 (npair (tyCode A) (tyCode B)) =
+      npair 2 (npair (tyCode C) (tyCode D)) from h)).1 (by decide)
+  | .prod A B, .arrow C D, h =>
+    absurd (npair_inj (show npair 2 (npair (tyCode A) (tyCode B)) =
+      npair 1 (npair (tyCode C) (tyCode D)) from h)).1 (by decide)
+  | .arrow A B, .arrow C D, h => by
+    have h' := npair_inj (npair_inj (show npair 1 (npair (tyCode A) (tyCode B)) =
+      npair 1 (npair (tyCode C) (tyCode D)) from h)).2
+    rw [tyCode_inj h'.1, tyCode_inj h'.2]
+  | .prod A B, .prod C D, h => by
+    have h' := npair_inj (npair_inj (show npair 2 (npair (tyCode A) (tyCode B)) =
+      npair 2 (npair (tyCode C) (tyCode D)) from h)).2
+    rw [tyCode_inj h'.1, tyCode_inj h'.2]
+
 /-- Gödel numbering of terms: a tag for the head constructor, paired with
 the (paired) codes of the arguments. -/
 def code : Term → Nat
 | var n => npair 0 n
 | app t u => npair 1 (npair (code t) (code u))
-| lam t => npair 2 (code t)
+| lam A t => npair 2 (npair (tyCode A) (code t))
 | zero => npair 3 0
 | succ t => npair 4 (code t)
 | rect z s t => npair 5 (npair (code z) (npair (code s) (code t)))
@@ -602,9 +749,10 @@ theorem code_inj {t t' : Term} (h : code t = code t') : t = t' := by
     cases t' <;> simp [code] at h
     obtain ⟨h₁, h₂⟩ := h
     rw [iht h₁, ihu h₂]
-  | lam t ih =>
+  | lam A t ih =>
     cases t' <;> simp [code] at h
-    rw [ih h]
+    obtain ⟨h₁, h₂⟩ := h
+    rw [tyCode_inj h₁, ih h₂]
   | zero => cases t' <;> simp_all [code]
   | succ t ih =>
     cases t' <;> simp [code] at h
@@ -679,13 +827,13 @@ theorem cantor_quote (t : Term) : ⌜t⌝ = numeral (code t) := rfl
 codes of its immediate subterms (by definition). -/
 
 theorem code_app (t u : Term) : code (t ⬝ u) = npair 1 (npair (code t) (code u)) := rfl
-theorem code_lam (t : Term) : code (lam t) = npair 2 (code t) := rfl
+theorem code_lam (A : Ty) (t : Term) : code (lam A t) = npair 2 (npair (tyCode A) (code t)) := rfl
 theorem code_succ (t : Term) : code (succ t) = npair 4 (code t) := rfl
 theorem code_rect (z s t : Term) :
     code (rect z s t) = npair 5 (npair (code z) (npair (code s) (code t))) := rfl
 
-#eval code (lam (var 0))
-#eval code (lam (var 0) ⬝ 0)
+#eval code (lam nat (var 0))
+#eval code (lam nat (var 0) ⬝ 0)
 
 /-! ## The encoding inside System T
 
@@ -693,10 +841,10 @@ We implement `npair`, and from it the term constructors on codes, as closed
 T-terms, and show they compute correctly. Because reduction is call-by-name,
 the specifications only ask that arguments *reduce* to numerals. -/
 
-theorem WHNorm.beta2 {t a b : Term} :
-    lam (lam t) ⬝ a ⬝ b ⇒* subst t (b ⋆ a ⋆ id) := by
+theorem WHNorm.beta2 {A B : Ty} {t a b : Term} :
+    lam A (lam B t) ⬝ a ⬝ b ⇒* subst t (b ⋆ a ⋆ id) := by
   apply WHNorm.step (WHRed.appNe WHRed.appLam)
-  show lam (subst t (lift (a ⋆ id))) ⬝ b ⇒* _
+  show lam B (subst t (lift (a ⋆ id))) ⬝ b ⇒* _
   rw [← subst_lift]
   exact WHNorm.appLam
 
@@ -725,10 +873,10 @@ theorem rect_spec {z s a : Term} {n : Nat} (f : Nat → Nat)
 /-! ### Addition -/
 
 /-- `fun _ acc => succ acc` -/
-def addStep : Term := lam (lam (succ (var 0)))
+def addStep : Term := lam nat (lam nat (succ (var 0)))
 
 /-- `fun x y => rect y addStep x` -/
-def addT : Term := lam (lam (rect (var 0) addStep (var 1)))
+def addT : Term := lam nat (lam nat (rect (var 0) addStep (var 1)))
 
 @[simp] theorem addStep_subst {σ : Substitution} : subst addStep σ = addStep := by
   simp [addStep, subst, substVar, lift]
@@ -754,10 +902,10 @@ theorem addT_spec {a b : Term} {n m : Nat}
 /-! ### Triangular numbers -/
 
 /-- `fun k acc => succ (k + acc)` -/
-def triStep : Term := lam (lam (succ (addT ⬝ var 1 ⬝ var 0)))
+def triStep : Term := lam nat (lam nat (succ (addT ⬝ var 1 ⬝ var 0)))
 
 /-- `fun x => rect 0 triStep x` -/
-def triT : Term := lam (rect 0 triStep (var 0))
+def triT : Term := lam nat (rect 0 triStep (var 0))
 
 @[simp] theorem triStep_subst {σ : Substitution} : subst triStep σ = triStep := by
   simp [triStep, subst, substVar, lift, substRen, renVar]
@@ -783,7 +931,7 @@ theorem triT_spec {a : Term} {n : Nat} (ha : a ⇒* numeral n) :
 /-! ### Pairing -/
 
 /-- `fun a b => tri (a + b) + b` -/
-def pairT : Term := lam (lam (addT ⬝ (triT ⬝ (addT ⬝ var 1 ⬝ var 0)) ⬝ var 0))
+def pairT : Term := lam nat (lam nat (addT ⬝ (triT ⬝ (addT ⬝ var 1 ⬝ var 0)) ⬝ var 0))
 
 @[simp] theorem pairT_subst {σ : Substitution} : subst pairT σ = pairT := by
   simp [pairT, subst, substVar, lift, substRen, renVar]
@@ -800,7 +948,7 @@ theorem pairT_spec {a b : Term} {n m : Nat}
 /-! ### Constructors on codes -/
 
 /-- `AppT ⬝ ⌜t⌝ ⬝ ⌜u⌝ ⇒* ⌜t ⬝ u⌝` -/
-def AppT : Term := lam (lam (pairT ⬝ 1 ⬝ (pairT ⬝ var 1 ⬝ var 0)))
+def AppT : Term := lam nat (lam nat (pairT ⬝ 1 ⬝ (pairT ⬝ var 1 ⬝ var 0)))
 
 @[simp] theorem AppT_subst {σ : Substitution} : subst AppT σ = AppT := by
   simp [AppT, subst, substVar, lift, substRen, renVar]
@@ -814,10 +962,10 @@ theorem AppT_spec {a b t u : Term} (ha : a ⇒* ⌜t⌝) (hb : b ⇒* ⌜u⌝) :
   exact pairT_spec WHNorm.refl (pairT_spec ha hb)
 
 /-- `fun _ acc => npair 4 acc`, i.e. `⌜n⌝ ↦ ⌜succ n⌝` -/
-def quoteStep : Term := lam (lam (pairT ⬝ 4 ⬝ var 0))
+def quoteStep : Term := lam nat (lam nat (pairT ⬝ 4 ⬝ var 0))
 
 /-- `QuoteT ⬝ n ⇒* ⌜n⌝` for numerals `n`, hence `QuoteT ⬝ ⌜t⌝ ⇒* ⌜⌜t⌝⌝`. -/
-def QuoteT : Term := lam (rect (pairT ⬝ 3 ⬝ 0) quoteStep (var 0))
+def QuoteT : Term := lam nat (rect (pairT ⬝ 3 ⬝ 0) quoteStep (var 0))
 
 @[simp] theorem quoteStep_subst {σ : Substitution} : subst quoteStep σ = quoteStep := by
   simp [quoteStep, subst, substVar, lift]
@@ -903,11 +1051,11 @@ development). Numerals are normal for it, hence unique. -/
 inductive Par : Term → Term → Prop where
 | pvar : Par (var k) (var k)
 | papp : Par t t' → Par u u' → Par (app t u) (app t' u')
-| plam : Par t t' → Par (lam t) (lam t')
+| plam : Par t t' → Par (lam A t) (lam A t')
 | pzero : Par zero zero
 | psucc : Par t t' → Par (succ t) (succ t')
 | prect : Par z z' → Par s s' → Par t t' → Par (rect z s t) (rect z' s' t')
-| pbeta : Par t t' → Par u u' → Par (app (lam t) u) (subst t' (u' ⋆ id))
+| pbeta : Par t t' → Par u u' → Par (app (lam A t) u) (subst t' (u' ⋆ id))
 | prectz : Par z z' → Par (rect z s zero) z'
 | prects : Par z z' → Par s s' → Par t t' →
     Par (rect z s (succ t)) (app (app s' t') (rect z' s' t'))
@@ -920,7 +1068,7 @@ inductive Par : Term → Term → Prop where
 theorem par_refl : ∀ t, Par t t
   | var _ => .pvar
   | app t u => .papp (par_refl t) (par_refl u)
-  | lam t => .plam (par_refl t)
+  | lam _ t => .plam (par_refl t)
   | zero => .pzero
   | succ t => .psucc (par_refl t)
   | rect z s t => .prect (par_refl z) (par_refl s) (par_refl t)
@@ -993,9 +1141,9 @@ theorem par_subst {t t' : Term} (h : Par t t') :
 /-- The complete development: contract every redex visible in the term. -/
 def cd : Term → Term
 | var k => var k
-| app (lam t) u => subst (cd t) (cd u ⋆ id)
+| app (lam _ t) u => subst (cd t) (cd u ⋆ id)
 | app t u => app (cd t) (cd u)
-| lam t => lam (cd t)
+| lam A t => lam A (cd t)
 | zero => zero
 | succ t => succ (cd t)
 | rect z _ zero => cd z
@@ -1007,7 +1155,7 @@ def cd : Term → Term
 | snd (pair _ b) => cd b
 | snd t => snd (cd t)
 
-theorem par_lam_inv {t t' : Term} (h : Par (lam t) (lam t')) : Par t t' := by
+theorem par_lam_inv {A : Ty} {t t' : Term} (h : Par (lam A t) (lam A t')) : Par t t' := by
   cases h; assumption
 
 theorem par_succ_inv {t t' : Term} (h : Par (succ t) (succ t')) : Par t t' := by
@@ -1023,7 +1171,7 @@ theorem par_triangle {t t' : Term} (h : Par t t') : Par t' (cd t) := by
   | pvar => exact .pvar
   | @papp t t₁ u u₁ ht _ iht ihu =>
     cases t with
-    | lam b =>
+    | lam _ b =>
       cases ht
       exact .pbeta (par_lam_inv iht) ihu
     | _ => exact .papp iht ihu
@@ -1035,7 +1183,7 @@ theorem par_triangle {t t' : Term} (h : Par t t') : Par t' (cd t) := by
     | zero => cases ht; exact .prectz ihz
     | succ v => cases ht; exact .prects ihz ihs (par_succ_inv iht)
     | _ => exact .prect ihz ihs iht
-  | @pbeta t t₁ u u₁ _ _ iht ihu =>
+  | @pbeta t t₁ u u₁ _ _ _ iht ihu =>
     refine par_subst iht (u₁ ⋆ id) (cd u ⋆ id) ?_
     intro k
     cases k with
@@ -1122,12 +1270,12 @@ theorem par_diamond {t a b : Term} (h₁ : Par t a) (h₂ : Par t b) :
 
 /-- Full one-step reduction: β and the two `rect` rules, in any context. -/
 inductive Red : Term → Term → Prop where
-| beta : Red (app (lam t) u) (subst t (u ⋆ id))
+| beta : Red (app (lam A t) u) (subst t (u ⋆ id))
 | rectz : Red (rect z s zero) z
 | rects : Red (rect z s (succ t)) (app (app s t) (rect z s t))
 | appL : Red t t' → Red (app t u) (app t' u)
 | appR : Red u u' → Red (app t u) (app t u')
-| lam : Red t t' → Red (lam t) (lam t')
+| lam : Red t t' → Red (lam A t) (lam A t')
 | succ : Red t t' → Red (succ t) (succ t')
 | rectZ : Red z z' → Red (rect z s t) (rect z' s t)
 | rectS : Red s s' → Red (rect z s t) (rect z s' t)
@@ -1163,7 +1311,7 @@ theorem RedStar.app {t t' u u' : Term} (ht : t ⟶* t') (hu : u ⟶* u') :
     app t u ⟶* app t' u' :=
   (ht.map (Term.app · u) .appL).trans (hu.map (Term.app t' ·) .appR)
 
-theorem RedStar.lam {t t' : Term} (h : t ⟶* t') : lam t ⟶* lam t' := h.map _ .lam
+theorem RedStar.lam {A : Ty} {t t' : Term} (h : t ⟶* t') : lam A t ⟶* lam A t' := h.map _ .lam
 
 theorem RedStar.succ {t t' : Term} (h : t ⟶* t') : succ t ⟶* succ t' := h.map _ .succ
 
@@ -1258,20 +1406,20 @@ def SelfEvaluator [Encoding] (E : Term) : Prop :=
   HasType [] E (nat ⟶ nat) ∧
   ∀ t n, HasType [] t nat → t ⇒* numeral n → E ⬝ ⌜t⌝ ⇒* numeral n
 
-theorem WHNorm.beta_subst {t a : Term} {σ : Substitution} :
-    subst (lam t) σ ⬝ a ⇒* subst t (a ⋆ σ) := by
-  show lam (subst t (lift σ)) ⬝ a ⇒* _
+theorem WHNorm.beta_subst {A : Ty} {t a : Term} {σ : Substitution} :
+    subst (lam A t) σ ⬝ a ⇒* subst t (a ⋆ σ) := by
+  show lam A (subst t (lift σ)) ⬝ a ⇒* _
   rw [← subst_lift]
   exact WHNorm.appLam
 
-theorem WHNorm.beta4 {t a b c d : Term} :
-    lam (lam (lam (lam t))) ⬝ a ⬝ b ⬝ c ⬝ d ⇒* subst t (d ⋆ c ⋆ b ⋆ a ⋆ id) := by
-  have h₁ : lam (lam (lam (lam t))) ⬝ a ⇒* subst (lam (lam (lam t))) (a ⋆ id) := by
-    have := WHNorm.beta_subst (t := lam (lam (lam t))) (a := a) (σ := id)
+theorem WHNorm.beta4 {A B C D : Ty} {t a b c d : Term} :
+    lam A (lam B (lam C (lam D t))) ⬝ a ⬝ b ⬝ c ⬝ d ⇒* subst t (d ⋆ c ⋆ b ⋆ a ⋆ id) := by
+  have h₁ : lam A (lam B (lam C (lam D t))) ⬝ a ⇒* subst (lam B (lam C (lam D t))) (a ⋆ id) := by
+    have := WHNorm.beta_subst (A := A) (t := lam B (lam C (lam D t))) (a := a) (σ := id)
     rwa [subst_id] at this
-  have h₂ := WHNorm.beta_subst (t := lam (lam t)) (a := b) (σ := a ⋆ id)
-  have h₃ := WHNorm.beta_subst (t := lam t) (a := c) (σ := b ⋆ a ⋆ id)
-  have h₄ := WHNorm.beta_subst (t := t) (a := d) (σ := c ⋆ b ⋆ a ⋆ id)
+  have h₂ := WHNorm.beta_subst (A := B) (t := lam C (lam D t)) (a := b) (σ := a ⋆ id)
+  have h₃ := WHNorm.beta_subst (A := C) (t := lam D t) (a := c) (σ := b ⋆ a ⋆ id)
+  have h₄ := WHNorm.beta_subst (A := D) (t := t) (a := d) (σ := c ⋆ b ⋆ a ⋆ id)
   exact ((h₁.appNe.appNe.appNe).trans (h₂.appNe.appNe)).trans (h₃.appNe.trans h₄)
 
 /-! The diagonal term is `D x := succ (E (App x (Quote x)))`, except that we
@@ -1281,12 +1429,13 @@ codes. `E`, `App` and `Quote` are passed as arguments (variables 3, 2, 1) so no
 closedness assumptions are needed. -/
 
 /-- `fun k _ => E (succ k)` -/
-def diagStep : Term := lam (lam (var 5 ⬝ succ (var 1)))
+def diagStep : Term := lam nat (lam nat (var 5 ⬝ succ (var 1)))
 
 def diagBody : Term := succ (rect (var 3 ⬝ zero) diagStep (var 2 ⬝ var 0 ⬝ (var 1 ⬝ var 0)))
 
 /-- `fun E App Quote x => succ (E (App x (Quote x)))` (forcing the argument). -/
-def diagonal : Term := lam (lam (lam (lam diagBody)))
+def diagonal : Term :=
+  lam (nat ⟶ nat) (lam (nat ⟶ nat ⟶ nat) (lam (nat ⟶ nat) (lam nat diagBody)))
 
 def diag [ReasonableEncoding] (E : Term) : Term :=
   diagonal ⬝ E ⬝ ReasonableEncoding.appT ⬝ ReasonableEncoding.quoteT
@@ -1294,8 +1443,8 @@ def diag [ReasonableEncoding] (E : Term) : Term :=
 theorem diagStep_spec {σ : Substitution} {k acc : Term} :
     subst diagStep σ ⬝ k ⬝ acc ⇒* substVar 3 σ ⬝ succ k := by
   unfold diagStep
-  have h₁ := WHNorm.beta_subst (t := lam (var 5 ⬝ succ (var 1))) (a := k) (σ := σ)
-  have h₂ := WHNorm.beta_subst (t := var 5 ⬝ succ (var 1)) (a := acc) (σ := k ⋆ σ)
+  have h₁ := WHNorm.beta_subst (A := nat) (t := lam nat (var 5 ⬝ succ (var 1))) (a := k) (σ := σ)
+  have h₂ := WHNorm.beta_subst (A := nat) (t := var 5 ⬝ succ (var 1)) (a := acc) (σ := k ⋆ σ)
   have e : subst (var 5 ⬝ succ (var 1)) (acc ⋆ k ⋆ σ) = substVar 3 σ ⬝ succ k := by
     simp [subst, substVar]
   rw [e] at h₂

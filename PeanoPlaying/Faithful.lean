@@ -111,34 +111,49 @@ theorem decCtx_succ (a g : Nat) : decCtx (npair a g + 1) = decTy a :: decCtx g :
 /-- The meaning of a typing or lookup fact, under decoding. -/
 def GoodTy (x : Nat) : Prop :=
   (∀ G a A, x = tyF G a A → ∃ t, a = code t ∧ HasType (decCtx G) t (decTy A)) ∧
-  (∀ G k A, x = lkF G k A → ∃ h : k < (decCtx G).length, (decCtx G)[k] = decTy A)
+  (∀ G k A, x = lkF G k A → ∃ h : k < (decCtx G).length, (decCtx G)[k] = decTy A) ∧
+  (∀ A, x = okF A → ∃ T, A = tyCode T)
 
 section
-attribute [local simp] tyF lkF npair_eq_iff
+attribute [local simp] tyF lkF okF npair_eq_iff
 
 theorem good_ty {G a A : Nat} (h : ∃ t, a = code t ∧ HasType (decCtx G) t (decTy A)) :
     GoodTy (tyF G a A) :=
   ⟨fun _ _ _ e => by simp at e; obtain ⟨rfl, rfl, rfl⟩ := e; exact h,
-   fun _ _ _ e => by simp at e⟩
+   fun _ _ _ e => by simp at e, fun _ e => by simp at e⟩
 
 theorem good_lk {G k A : Nat} (h : ∃ h : k < (decCtx G).length, (decCtx G)[k] = decTy A) :
     GoodTy (lkF G k A) :=
   ⟨fun _ _ _ e => by simp at e,
-   fun _ _ _ e => by simp at e; obtain ⟨rfl, rfl, rfl⟩ := e; exact h⟩
+   fun _ _ _ e => by simp at e; obtain ⟨rfl, rfl, rfl⟩ := e; exact h, fun _ e => by simp at e⟩
+
+theorem good_ok {A : Nat} (h : ∃ T, A = tyCode T) : GoodTy (okF A) :=
+  ⟨fun _ _ _ e => by simp at e, fun _ _ _ e => by simp at e,
+   fun _ e => by simp at e; subst e; exact h⟩
 
 end
 
 theorem GoodTy.ty {G a A : Nat} (h : GoodTy (tyF G a A)) :
     ∃ t, a = code t ∧ HasType (decCtx G) t (decTy A) := h.1 _ _ _ rfl
 theorem GoodTy.lk {G k A : Nat} (h : GoodTy (lkF G k A)) :
-    ∃ h : k < (decCtx G).length, (decCtx G)[k] = decTy A := h.2 _ _ _ rfl
+    ∃ h : k < (decCtx G).length, (decCtx G)[k] = decTy A := h.2.1 _ _ _ rfl
+theorem GoodTy.ok {A : Nat} (h : GoodTy (okF A)) : ∃ T, A = tyCode T := h.2.2 _ rfl
+
+theorem decTy_tyCode : ∀ T : Ty, decTy (tyCode T) = T
+  | .nat => decTy_zero
+  | .arrow A B => by
+    show decTy (npair 1 (npair (tyCode A) (tyCode B))) = _
+    rw [decTy_arrow, decTy_tyCode A, decTy_tyCode B]
+  | .prod A B => by
+    show decTy (npair 2 (npair (tyCode A) (tyCode B))) = _
+    rw [decTy_prod, decTy_tyCode A, decTy_tyCode B]
 
 theorem goodTy_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → GoodTy y) (h : RTy E x) :
     GoodTy x := by
   rcases h with ⟨A, G, rfl⟩ | ⟨A, B, G, k, rfl, h₁⟩ | ⟨G, m, A, rfl, h₁⟩ |
-    ⟨G, a, b, A, B, rfl, h₁, h₂⟩ | ⟨G, a, A, B, rfl, h₁⟩ | ⟨G, rfl⟩ | ⟨G, a, rfl, h₁⟩ |
+    ⟨G, a, b, A, B, rfl, h₁, h₂⟩ | ⟨G, a, A, B, rfl, h₁, h₂⟩ | ⟨G, rfl⟩ | ⟨G, a, rfl, h₁⟩ |
     ⟨G, z, f, a, A, rfl, h₁, h₂, h₃⟩ | ⟨G, a, b, A, B, rfl, h₁, h₂⟩ | ⟨G, a, A, B, rfl, h₁⟩ |
-    ⟨G, a, A, B, rfl, h₁⟩
+    ⟨G, a, A, B, rfl, h₁⟩ | rfl | ⟨A, B, rfl, h₁, h₂⟩ | ⟨A, B, rfl, h₁, h₂⟩
   -- lookup
   · refine good_lk ?_
     simp only [decCtx_succ]
@@ -157,8 +172,9 @@ theorem goodTy_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → GoodTy y) 
     exact good_ty ⟨app t₁ t₂, rfl, .app ht₁ ht₂⟩
   -- lam
   · obtain ⟨t, rfl, ht⟩ := (hE _ h₁).ty
-    rw [decCtx_succ] at ht
-    exact good_ty ⟨lam t, rfl, by rw [decTy_arrow]; exact .lam ht⟩
+    obtain ⟨T, rfl⟩ := (hE _ h₂).ok
+    rw [decCtx_succ, decTy_tyCode] at ht
+    exact good_ty ⟨lam T t, rfl, by rw [decTy_arrow, decTy_tyCode]; exact .lam ht⟩
   -- zero
   · exact good_ty ⟨.zero, rfl, by rw [decTy_zero]; exact .zero⟩
   -- succ
@@ -183,6 +199,14 @@ theorem goodTy_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → GoodTy y) 
   · obtain ⟨t, rfl, ht⟩ := (hE _ h₁).ty
     rw [decTy_prod] at ht
     exact good_ty ⟨snd t, rfl, .snd ht⟩
+  -- type codes
+  · exact good_ok ⟨.nat, rfl⟩
+  · obtain ⟨A, rfl⟩ := (hE _ h₁).ok
+    obtain ⟨B, rfl⟩ := (hE _ h₂).ok
+    exact good_ok ⟨.arrow A B, rfl⟩
+  · obtain ⟨A, rfl⟩ := (hE _ h₁).ok
+    obtain ⟨B, rfl⟩ := (hE _ h₂).ok
+    exact good_ok ⟨.prod A B, rfl⟩
 
 /-- Induction over a derivation table. -/
 theorem DerSem.inv {R : (Nat → Prop) → Nat → Prop} {P : Nat → Prop}
@@ -231,14 +255,6 @@ theorem Der.sem {R} (hR : Mono R) {x : Nat} (h : Der R x) : DerSem R x := by
   obtain ⟨L, hL, hm⟩ := h
   exact hL.der hR hm
 
-/-- Monotonicity of a rule set built from `∨`, `∧`, `∃`, and atoms. -/
-macro "mono_tac" hE:ident : tactic => `(tactic| repeat' (first
-  | exact fun h => h
-  | exact $hE _
-  | apply Or.imp
-  | apply And.imp
-  | (apply Exists.imp; intro _)))
-
 theorem RRed.mono : Mono RRed := by
   intro E E' x hE
   unfold RRed
@@ -270,10 +286,10 @@ theorem RRed.shVarLt {c d j : Nat} (h : j < c) : RRed E (shF c d (npair 0 j) (np
 theorem RRed.shVarGe {c d m : Nat} : RRed E (shF c d (npair 0 (c + m)) (npair 0 (c + m + d))) := by
   unfold RRed; iterate 1 right
   left; exact ⟨c, d, m, rfl⟩
-theorem RRed.shLam {c d a r : Nat} (h : E (shF (c + 1) d a r)) :
-    RRed E (shF c d (npair 2 a) (npair 2 r)) := by
+theorem RRed.shLam {c d T a r : Nat} (h : E (shF (c + 1) d a r)) :
+    RRed E (shF c d (npair 2 (npair T a)) (npair 2 (npair T r))) := by
   unfold RRed; iterate 2 right
-  left; exact ⟨c, d, a, r, rfl, h⟩
+  left; exact ⟨c, d, T, a, r, rfl, h⟩
 theorem RRed.shZero {c d : Nat} : RRed E (shF c d (npair 3 0) (npair 3 0)) := by
   unfold RRed; iterate 3 right
   left; exact ⟨c, d, rfl⟩
@@ -299,10 +315,10 @@ theorem RRed.sbVarEq {k u r : Nat} (h : E (shF 0 k u r)) : RRed E (sbF k (npair 
 theorem RRed.sbVarGt {k u m : Nat} : RRed E (sbF k (npair 0 (k + m + 1)) u (npair 0 (k + m))) := by
   unfold RRed; iterate 9 right
   left; exact ⟨k, u, m, rfl⟩
-theorem RRed.sbLam {k a u r : Nat} (h : E (sbF (k + 1) a u r)) :
-    RRed E (sbF k (npair 2 a) u (npair 2 r)) := by
+theorem RRed.sbLam {k T a u r : Nat} (h : E (sbF (k + 1) a u r)) :
+    RRed E (sbF k (npair 2 (npair T a)) u (npair 2 (npair T r))) := by
   unfold RRed; iterate 10 right
-  left; exact ⟨k, a, u, r, rfl, h⟩
+  left; exact ⟨k, T, a, u, r, rfl, h⟩
 theorem RRed.sbZero {k u : Nat} : RRed E (sbF k (npair 3 0) u (npair 3 0)) := by
   unfold RRed; iterate 11 right
   left; exact ⟨k, u, rfl⟩
@@ -323,10 +339,10 @@ theorem RRed.whApp {a b a' : Nat} (h : E (whF a a')) :
     RRed E (whF (npair 1 (npair a b)) (npair 1 (npair a' b))) := by
   unfold RRed; iterate 15 right
   left; exact ⟨a, b, a', rfl, h⟩
-theorem RRed.whBeta {a b r : Nat} (h : E (sbF 0 a b r)) :
-    RRed E (whF (npair 1 (npair (npair 2 a) b)) r) := by
+theorem RRed.whBeta {T a b r : Nat} (h : E (sbF 0 a b r)) :
+    RRed E (whF (npair 1 (npair (npair 2 (npair T a)) b)) r) := by
   unfold RRed; iterate 16 right
-  left; exact ⟨a, b, r, rfl, h⟩
+  left; exact ⟨T, a, b, r, rfl, h⟩
 theorem RRed.whRect {z f a a' : Nat} (h : E (whF a a')) :
     RRed E (whF (rectC z f a) (rectC z f a')) := by
   unfold RRed; iterate 17 right
@@ -382,8 +398,9 @@ theorem sh_complete : ∀ (t : Term) (c d : Nat),
     show DR (shF c d (npair 1 (npair (code a) (code b)))
       (npair 1 (npair (code (psubst (upN c (shiftBy d)) a)) (code (psubst (upN c (shiftBy d)) b)))))
     exact DR.two (sh_complete a c d) (sh_complete b c d) (RRed.shBin (.inl rfl) (.inl rfl) (.inr rfl))
-  | lam a, c, d => by
-    show DR (shF c d (npair 2 (code a)) (npair 2 (code (psubst (upN (c + 1) (shiftBy d)) a))))
+  | lam A a, c, d => by
+    show DR (shF c d (npair 2 (npair (tyCode A) (code a)))
+      (npair 2 (npair (tyCode A) (code (psubst (upN (c + 1) (shiftBy d)) a)))))
     exact DR.one (sh_complete a (c + 1) d) (RRed.shLam rfl)
   | zero, c, d => DR.ax RRed.shZero
   | succ a, c, d => by
@@ -427,8 +444,9 @@ theorem sb_complete : ∀ (t : Term) (k : Nat) (u : Term),
     show DR (sbF k (npair 1 (npair (code a) (code b))) (code u)
       (npair 1 (npair (code (psubst (upN k (scons u var)) a)) (code (psubst (upN k (scons u var)) b)))))
     exact DR.two (sb_complete a k u) (sb_complete b k u) (RRed.sbBin (.inl rfl) (.inl rfl) (.inr rfl))
-  | lam a, k, u => by
-    show DR (sbF k (npair 2 (code a)) (code u) (npair 2 (code (psubst (upN (k + 1) (scons u var)) a))))
+  | lam A a, k, u => by
+    show DR (sbF k (npair 2 (npair (tyCode A) (code a))) (code u)
+      (npair 2 (npair (tyCode A) (code (psubst (upN (k + 1) (scons u var)) a)))))
     exact DR.one (sb_complete a (k + 1) u) (RRed.sbLam rfl)
   | zero, k, u => DR.ax RRed.sbZero
   | succ a, k, u => by
@@ -458,9 +476,9 @@ theorem wh_complete {t t' : Term} (h : WHRed t t') : DR (whF (code t) (code t'))
   | @appNe a a' b _ ih =>
     show DR (whF (npair 1 (npair (code a) (code b))) (npair 1 (npair (code a') (code b))))
     exact DR.one ih (RRed.whApp rfl)
-  | @appLam a b =>
+  | @appLam A a b =>
     rw [subst_single]
-    show DR (whF (npair 1 (npair (npair 2 (code a)) (code b)))
+    show DR (whF (npair 1 (npair (npair 2 (npair (tyCode A) (code a))) (code b)))
       (code (psubst (upN 0 (scons b var)) a)))
     exact DR.one (sb_complete a 0 b) (RRed.whBeta rfl)
   | @rectNe a a' z f _ ih =>

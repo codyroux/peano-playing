@@ -109,7 +109,7 @@ theorem psubst_redStar_env (t : Term) : ∀ σ σ' : Nat → Term, (∀ k, σ k 
     psubst σ t ⟶* psubst σ' t := by
   induction t with
   | var k => intro σ σ' h; exact h k
-  | lam t ih =>
+  | lam A t ih =>
     intro σ σ' h
     refine (ih _ _ ?_).lam
     intro k
@@ -438,8 +438,10 @@ theorem erase_ext (e : Entry) (D : Ctx) : erase (ext e D) = scons e.ty (erase D)
 
 /-! ## The judgment -/
 
-/-- The dummy step function of an equality elimination. -/
-def K' : Term := lam (lam (var 0))
+/-- The dummy step function of an equality elimination, at type `A`. -/
+def K' (A : Ty) : Term := lam nat (lam A (var 0))
+
+@[simp] theorem psubst_K' (σ : Nat → Term) (A : Ty) : psubst σ (K' A) = K' A := rfl
 
 set_option hygiene false in
 /-- `D ⊢ t ⊩ A` (that is, `RJ D t A`): the T-term `t` realizes the formula `A`
@@ -449,9 +451,9 @@ notation:50 D:51 " ⊢ " t:51 " ⊩ " A:51 => RJ D t A
 /-- The realizability judgment `D ⊢ t ⊩ A`. -/
 inductive RJ : Ctx → Term → TF → Prop where
 | var : D k = .prf A → D ⊢ var k ⊩ A
-| lamI : ext (.prf A) D ⊢ t ⊩ TF.subst wk B → D ⊢ lam t ⊩ .imp A B
+| lamI : ext (.prf A) D ⊢ t ⊩ TF.subst wk B → D ⊢ lam (TF.ty A) t ⊩ .imp A B
 | appI : D ⊢ t ⊩ .imp A B → D ⊢ u ⊩ A → D ⊢ app t u ⊩ B
-| lamA : ext .obj D ⊢ t ⊩ B → D ⊢ lam t ⊩ .all B
+| lamA : ext .obj D ⊢ t ⊩ B → D ⊢ lam nat t ⊩ .all B
 | appA : D ⊢ t ⊩ .all B → HasTypeF (erase D) a nat → D ⊢ app t a ⊩ TF.inst B a
 | pairC : D ⊢ a ⊩ A → D ⊢ b ⊩ B → D ⊢ pair a b ⊩ .and A B
 | fstC : D ⊢ t ⊩ .and A B → D ⊢ fst t ⊩ A
@@ -459,11 +461,17 @@ inductive RJ : Ctx → Term → TF → Prop where
 | pairE : HasTypeF (erase D) w nat → D ⊢ b ⊩ TF.inst B w → D ⊢ pair w b ⊩ .ex B
 | sndE : D ⊢ p ⊩ .ex B → D ⊢ snd p ⊩ TF.inst B (fst p)
 | refl : Conv a b → D ⊢ zero ⊩ .eq a b
-| eqElim : D ⊢ e ⊩ .eq a b → D ⊢ t ⊩ TF.inst A a → D ⊢ rect t K' e ⊩ TF.inst A b
-| botE : D ⊢ e ⊩ .eq zero (succ c) → D ⊢ rect (dflt (TF.ty A)) K' e ⊩ A
+| eqElim : D ⊢ e ⊩ .eq a b → D ⊢ t ⊩ TF.inst A a → D ⊢ rect t (K' (TF.ty A)) e ⊩ TF.inst A b
+| botE : D ⊢ e ⊩ .eq zero (succ c) → D ⊢ rect (dflt (TF.ty A)) (K' (TF.ty A)) e ⊩ A
 | ind : D ⊢ z ⊩ TF.inst A zero → D ⊢ s ⊩ .all (.imp A (TF.subst TF.succσ A)) →
     HasTypeF (erase D) n nat → D ⊢ rect z s n ⊩ TF.inst A n
 | conv : D ⊢ t ⊩ A → TFConv A B → D ⊢ t ⊩ B
+
+/-- `lamI` with the annotation given separately, so that it can be found by
+unification from the term rather than computed from the formula. -/
+theorem RJ.lamI' {D : Ctx} {A B : TF} {T : Ty} {t : Term}
+    (h : ext (.prf A) D ⊢ t ⊩ TF.subst wk B) (hT : A.ty = T := by rfl) :
+    D ⊢ lam T t ⊩ .imp A B := hT ▸ RJ.lamI h
 
 /-- Realizers are well-typed System T terms. -/
 theorem RJ.erase {D : Ctx} {t : Term} {A : TF} (h : D ⊢ t ⊩ A) : HasTypeF (erase D) t A.ty := by
@@ -498,7 +506,7 @@ structure SubstOK (D D' : Ctx) (σ : Nat → Term) : Prop where
   prf : ∀ k A, D k = .prf A → D' ⊢ σ k ⊩ A.subst σ
 
 theorem RJ.botE' {D : Ctx} {e c : Term} (h : D ⊢ e ⊩ .eq zero (succ c)) (A : TF)
-    (σ : Nat → Term) : D ⊢ rect (dflt A.ty) K' e ⊩ A.subst σ := by
+    (σ : Nat → Term) : D ⊢ rect (dflt A.ty) (K' A.ty) e ⊩ A.subst σ := by
   have := RJ.botE (A := A.subst σ) h
   rwa [TF.ty_subst] at this
 
@@ -514,7 +522,9 @@ theorem RJ.subst_gen (P : Ctx → Ctx → (Nat → Term) → Prop)
     intro D' σ hP
     have := ih (hup _ hP)
     rw [TF.wk_up] at this
-    exact .lamI this
+    have h' := RJ.lamI this
+    rw [TF.ty_subst] at h'
+    exact h'
   | appI _ _ ih₁ ih₂ => intro D' σ hP; exact .appI (ih₁ hP) (ih₂ hP)
   | lamA _ ih => intro D' σ hP; exact .lamA (ih (hup .obj hP))
   | appA _ ha ih =>
@@ -536,7 +546,9 @@ theorem RJ.subst_gen (P : Ctx → Ctx → (Nat → Term) → Prop)
     have ht := iht hP
     rw [TF.inst_subst] at ht
     rw [TF.inst_subst]
-    exact .eqElim (ihe hP) ht
+    have h' := RJ.eqElim (ihe hP) ht
+    rw [TF.ty_subst] at h'
+    exact h'
   | botE _ ih =>
     intro D' σ hP
     simp only [psubst, psubst_dflt]
@@ -663,10 +675,10 @@ theorem SubstOK.consObj {D D' : Ctx} {σ : Nat → Term} {a : Term} (h : SubstOK
 
 /-! ## Inversion -/
 
-theorem RJ.lam_inv {D : Ctx} {t : Term} {X : TF} (h : D ⊢ lam t ⊩ X) :
+theorem RJ.lam_inv {D : Ctx} {T : Ty} {t : Term} {X : TF} (h : D ⊢ lam T t ⊩ X) :
     (∃ A B, TFConv (.imp A B) X ∧ ext (.prf A) D ⊢ t ⊩ B.subst wk) ∨
     (∃ B, TFConv (.all B) X ∧ ext .obj D ⊢ t ⊩ B) := by
-  generalize e : Term.lam t = s at h
+  generalize e : Term.lam T t = s at h
   induction h with
   | lamI h => cases e; exact .inl ⟨_, _, TFConv.refl _, h⟩
   | lamA h => cases e; exact .inr ⟨_, TFConv.refl _, h⟩
@@ -721,7 +733,7 @@ theorem no_numeral_bot {D : Ctx} {n : Nat} : ¬ D ⊢ numeral n ⊩ TF.bot :=
 
 /-! ## Subject reduction -/
 
-theorem K'_normal {s : Term} : ¬ Red K' s := by
+theorem K'_normal {A : Ty} {s : Term} : ¬ Red (K' A) s := by
   intro r
   cases r with
   | lam r => cases r with

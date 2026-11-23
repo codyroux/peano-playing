@@ -24,9 +24,9 @@ theorem code_app_inv {T : Term} {a b : Nat} (h : code T = npair 1 (npair a b)) :
     ∃ A B, T = app A B ∧ code A = a ∧ code B = b := by
   cases T <;> simp [code] at h <;> exact ⟨_, _, rfl, h.1, h.2⟩
 
-theorem code_lam_inv {T : Term} {a : Nat} (h : code T = npair 2 a) :
-    ∃ A, T = lam A ∧ code A = a := by
-  cases T <;> simp_all [code]
+theorem code_lam_inv {T : Term} {A a : Nat} (h : code T = npair 2 (npair A a)) :
+    ∃ U B, T = lam U B ∧ tyCode U = A ∧ code B = a := by
+  cases T <;> simp [code] at h <;> exact ⟨_, _, rfl, h.1, h.2⟩
 
 theorem code_zero_inv {T : Term} (h : code T = npair 3 0) : T = zero := by
   cases T <;> simp_all [code]
@@ -136,13 +136,13 @@ theorem Good.num {y m : Nat} (h : Good (numF y m)) : NumM y m := h.2.2.2.2 _ _ r
 
 theorem good_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → Good y) (h : RRed E x) : Good x := by
   rcases h with
-    ⟨c, d, j, rfl, hj⟩ | ⟨c, d, m, rfl⟩ | ⟨c, d, a, r, rfl, h₁⟩ | ⟨c, d, rfl⟩ |
+    ⟨c, d, j, rfl, hj⟩ | ⟨c, d, m, rfl⟩ | ⟨c, d, T, a, r, rfl, h₁⟩ | ⟨c, d, rfl⟩ |
     ⟨g, c, d, a, r, hg, rfl, h₁⟩ | ⟨g, c, d, a, b, a', b', hg, rfl, h₁, h₂⟩ |
     ⟨c, d, z, f, a, z', f', a', rfl, h₁, h₂, h₃⟩ |
-    ⟨k, u, j, rfl, hj⟩ | ⟨k, u, r, rfl, h₁⟩ | ⟨k, u, m, rfl⟩ | ⟨k, a, u, r, rfl, h₁⟩ | ⟨k, u, rfl⟩ |
+    ⟨k, u, j, rfl, hj⟩ | ⟨k, u, r, rfl, h₁⟩ | ⟨k, u, m, rfl⟩ | ⟨k, T, a, u, r, rfl, h₁⟩ | ⟨k, u, rfl⟩ |
     ⟨g, k, a, u, r, hg, rfl, h₁⟩ | ⟨g, k, a, b, u, a', b', hg, rfl, h₁, h₂⟩ |
     ⟨k, z, f, a, u, z', f', a', rfl, h₁, h₂, h₃⟩ |
-    ⟨a, b, a', rfl, h₁⟩ | ⟨a, b, r, rfl, h₁⟩ | ⟨z, f, a, a', rfl, h₁⟩ | ⟨g, a, a', hg, rfl, h₁⟩ |
+    ⟨a, b, a', rfl, h₁⟩ | ⟨T, a, b, r, rfl, h₁⟩ | ⟨z, f, a, a', rfl, h₁⟩ | ⟨g, a, a', hg, rfl, h₁⟩ |
     ⟨z, f, rfl⟩ | ⟨z, f, a, rfl⟩ | ⟨a, b, rfl⟩ | ⟨a, b, rfl⟩ |
     ⟨a, rfl⟩ | ⟨a, a', r, rfl, h₁, h₂⟩ |
     rfl | ⟨y, m, rfl, h₁⟩
@@ -156,9 +156,9 @@ theorem good_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → Good y) (h :
     show npair 0 (c + m + d) = npair 0 (m + d + c)
     congr 1; omega
   · have ih := (hE _ h₁).sh
-    refine good_sh fun T hT => ?_
-    obtain ⟨A, rfl, rfl⟩ := code_lam_inv hT
-    show npair 2 r = npair 2 _
+    refine good_sh fun M hM => ?_
+    obtain ⟨U, A, rfl, rfl, rfl⟩ := code_lam_inv hM
+    show npair 2 (npair (tyCode U) r) = npair 2 (npair (tyCode U) _)
     rw [ih A rfl]; rfl
   · exact good_sh fun T hT => by rw [code_zero_inv hT]; rfl
   · have ih := (hE _ h₁).sh
@@ -199,9 +199,9 @@ theorem good_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → Good y) (h :
     show npair 0 (k + m) = npair 0 (m + k)
     congr 1; omega
   · have ih := (hE _ h₁).sb
-    refine good_sb fun T U hT hU => ?_
-    obtain ⟨A, rfl, rfl⟩ := code_lam_inv hT
-    show npair 2 r = npair 2 _
+    refine good_sb fun M U hM hU => ?_
+    obtain ⟨V, A, rfl, rfl, rfl⟩ := code_lam_inv hM
+    show npair 2 (npair (tyCode V) r) = npair 2 (npair (tyCode V) _)
     rw [ih A U rfl hU]; rfl
   · exact good_sb fun T _ hT _ => by rw [code_zero_inv hT]; rfl
   · have ih := (hE _ h₁).sb
@@ -236,9 +236,9 @@ theorem good_step {E : Nat → Prop} {x : Nat} (hE : ∀ y, E y → Good y) (h :
   · have ih := (hE _ h₁).sb
     refine good_wh fun T hT => ?_
     obtain ⟨L, B, rfl, hL, rfl⟩ := code_app_inv hT
-    obtain ⟨A, rfl, rfl⟩ := code_lam_inv hL
+    obtain ⟨V, A, rfl, rfl, rfl⟩ := code_lam_inv hL
     refine ⟨_, (ih A B rfl rfl).symm, ?_⟩
-    have := WHRed.appLam (t := A) (u := B)
+    have := WHRed.appLam (A := V) (t := A) (u := B)
     rw [subst_single] at this
     exact this
   · have ih := (hE _ h₁).wh

@@ -46,7 +46,7 @@ def up (σ : Nat → Term) : Nat → Term := scons (var 0) (fun k => sh (σ k))
 def psubst (σ : Nat → Term) : Term → Term
   | var k => σ k
   | app t u => app (psubst σ t) (psubst σ u)
-  | lam t => lam (psubst (up σ) t)
+  | lam A t => lam A (psubst (up σ) t)
   | zero => zero
   | succ t => succ (psubst σ t)
   | rect z s t => rect (psubst σ z) (psubst σ s) (psubst σ t)
@@ -58,7 +58,7 @@ theorem psubst_ren (t : Term) : ∀ (σ : Nat → Term) (τ : Renaming),
     psubst σ (substRen t τ) = psubst (fun k => σ (renVar k τ)) t := by
   induction t with
   | var k => intro σ τ; rfl
-  | lam t ih =>
+  | lam A t ih =>
     intro σ τ
     simp only [substRen, psubst, ih]
     congr 2
@@ -70,7 +70,7 @@ theorem ren_psubst (t : Term) : ∀ (σ : Nat → Term) (τ : Renaming),
     substRen (psubst σ t) τ = psubst (fun k => substRen (σ k) τ) t := by
   induction t with
   | var k => intro σ τ; rfl
-  | lam t ih =>
+  | lam A t ih =>
     intro σ τ
     simp only [substRen, psubst, ih]
     congr 2
@@ -88,7 +88,7 @@ theorem psubst_psubst (t : Term) : ∀ (σ τ : Nat → Term),
     psubst τ (psubst σ t) = psubst (fun k => psubst τ (σ k)) t := by
   induction t with
   | var k => intro σ τ; rfl
-  | lam t ih =>
+  | lam A t ih =>
     intro σ τ
     simp only [psubst, ih]
     congr 2
@@ -103,7 +103,7 @@ theorem psubst_psubst (t : Term) : ∀ (σ τ : Nat → Term),
 theorem psubst_var (t : Term) : psubst var t = t := by
   have hup : up var = var := by funext k; cases k <;> rfl
   induction t with
-  | lam t ih => simp only [psubst, hup, ih]
+  | lam A t ih => simp only [psubst, hup, ih]
   | _ => simp_all [psubst]
 
 /-- Basic's syntactic substitutions are a special case. -/
@@ -111,7 +111,7 @@ theorem subst_eq_psubst (t : Term) : ∀ s : Substitution,
     subst t s = psubst (fun k => substVar k s) t := by
   induction t with
   | var k => intro s; rfl
-  | lam t ih =>
+  | lam A t ih =>
     intro s
     simp only [subst, psubst, ih]
     congr 2
@@ -153,25 +153,25 @@ theorem subst_up_beta (σ : Nat → Term) (t u : Term) :
     rw [this, psubst_var]
     rfl
 
-theorem red_beta_psubst (σ : Nat → Term) (t u : Term) :
-    Red (app (psubst σ (lam t)) u) (psubst (scons u σ) t) := by
-  have h := Red.beta (t := psubst (up σ) t) (u := u)
+theorem red_beta_psubst {A : Ty} (σ : Nat → Term) (t u : Term) :
+    Red (app (psubst σ (lam A t)) u) (psubst (scons u σ) t) := by
+  have h := Red.beta (A := A) (t := psubst (up σ) t) (u := u)
   rwa [subst_up_beta] at h
 
-theorem red_beta2_psubst (σ : Nat → Term) (t a b : Term) :
-    app (app (psubst σ (lam (lam t))) a) b ⟶* psubst (scons b (scons a σ)) t :=
-  .step (.appL (red_beta_psubst σ (lam t) a)) (.single (red_beta_psubst _ t b))
+theorem red_beta2_psubst {A B : Ty} (σ : Nat → Term) (t a b : Term) :
+    app (app (psubst σ (lam A (lam B t))) a) b ⟶* psubst (scons b (scons a σ)) t :=
+  .step (.appL (red_beta_psubst σ (lam B t) a)) (.single (red_beta_psubst _ t b))
 
-theorem red_beta2 (t a b : Term) :
-    app (app (lam (lam t)) a) b ⟶* psubst (scons b (scons a var)) t := by
-  have h := red_beta2_psubst var t a b
+theorem red_beta2 {A B : Ty} (t a b : Term) :
+    app (app (lam A (lam B t)) a) b ⟶* psubst (scons b (scons a var)) t := by
+  have h := red_beta2_psubst (A := A) (B := B) var t a b
   rwa [psubst_var] at h
 
-theorem red_beta3 (t a b c : Term) :
-    app (app (app (lam (lam (lam t))) a) b) c ⟶*
+theorem red_beta3 {A B C : Ty} (t a b c : Term) :
+    app (app (app (lam A (lam B (lam C t))) a) b) c ⟶*
       psubst (scons c (scons b (scons a var))) t := by
-  have h₁ : Red (app (lam (lam (lam t))) a) (psubst (scons a var) (lam (lam t))) := by
-    have := red_beta_psubst var (lam (lam t)) a
+  have h₁ : Red (app (lam A (lam B (lam C t))) a) (psubst (scons a var) (lam B (lam C t))) := by
+    have := red_beta_psubst (A := A) var (lam B (lam C t)) a
     rwa [psubst_var] at this
   exact .step (.appL (.appL h₁)) (red_beta2_psubst _ t b c)
 
@@ -183,7 +183,7 @@ one `nat` variable per HA variable, so we type them against `Nat → Ty`. -/
 inductive HasTypeF : (Nat → Ty) → Term → Ty → Prop where
 | var : HasTypeF Γ (var n) (Γ n)
 | app : HasTypeF Γ t (A ⟶ B) → HasTypeF Γ u A → HasTypeF Γ (app t u) B
-| lam : HasTypeF (scons A Γ) t B → HasTypeF Γ (lam t) (A ⟶ B)
+| lam : HasTypeF (scons A Γ) t B → HasTypeF Γ (lam A t) (A ⟶ B)
 | zero : HasTypeF Γ zero nat
 | succ : HasTypeF Γ t nat → HasTypeF Γ (succ t) nat
 | rect : HasTypeF Γ z A → HasTypeF Γ s (nat ⟶ A ⟶ A) → HasTypeF Γ t nat →
@@ -400,7 +400,7 @@ theorem not_conv_zero_succ {a : Term} : ¬ Conv zero (succ a) := by
 /-! ## Translating arithmetic terms -/
 
 /-- `fun x _ acc => acc + x` (recursion on the second argument of `+`). -/
-def mulStep : Term := lam (lam (lam (rect (var 0) addStep (var 2))))
+def mulStep : Term := lam nat (lam nat (lam nat (rect (var 0) addStep (var 2))))
 
 /-- The T-term denoted by an HA term, with HA variable `k` read as `ρ k`.
 Addition and multiplication recurse on their second argument, as the
@@ -533,7 +533,7 @@ theorem natNorm : NatNorm := fun _ h =>
 /-- A closed inhabitant of every type. -/
 def dflt : Ty → Term
   | .nat => zero
-  | .arrow _ B => lam (dflt B)
+  | .arrow A B => lam A (dflt B)
   | .prod A B => pair (dflt A) (dflt B)
 
 theorem dflt_typed : ∀ (A : Ty) {Γ : Ctxt}, HasType Γ (dflt A) A

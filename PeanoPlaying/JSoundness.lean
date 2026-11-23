@@ -127,7 +127,7 @@ theorem toTF_succInst (ρ : Nat → Term) (φ : HA.Formula) :
 /-- Induction as a closed realizer of `∀x A(x)`. -/
 theorem RJ.indAll {D : Ctx} {z s : Term} {A : TF} (hz : D ⊢ z ⊩ A.inst zero)
     (hs : D ⊢ s ⊩ .all (.imp A (A.subst TF.succσ))) :
-    D ⊢ lam (rect (psubst wk z) (psubst wk s) (Term.var 0)) ⊩ .all A := by
+    D ⊢ lam nat (rect (psubst wk z) (psubst wk s) (Term.var 0)) ⊩ .all A := by
   refine .lamA ?_
   have hz' := hz.weaken .obj
   rw [TF.inst_subst] at hz'
@@ -138,13 +138,13 @@ theorem RJ.indAll {D : Ctx} {z s : Term} {A : TF} (hz : D ⊢ z ⊩ A.inst zero)
   rwa [TF.upwk_inst_var] at h
 
 /-- `fun _ acc => acc`, the predecessor's step function. -/
-def predS : Term := lam (lam (Term.var 1))
+def predS : Term := lam nat (lam nat (Term.var 1))
 
 theorem red_pred (x : Term) : rect zero predS (succ x) ⟶* x :=
   .step .rects (red_beta2 (Term.var 1) _ _)
 
 theorem RJ.succInj {D : Ctx} {e a b : Term} (he : D ⊢ e ⊩ .eq (succ a) (succ b)) :
-    D ⊢ rect zero K' e ⊩ .eq a b := by
+    D ⊢ rect zero (K' nat) e ⊩ .eq a b := by
   have hM : ∀ x, (TF.eq (psubst wk a) (rect zero predS (Term.var 0))).inst x = .eq a (rect zero predS x) := by
     intro x
     simp only [TF.inst, TF.subst, psubst, psubst_wk_scons, psubst_var]
@@ -156,21 +156,25 @@ theorem RJ.succInj {D : Ctx} {e a b : Term} (he : D ⊢ e ⊩ .eq (succ a) (succ
   exact h1.conv (TFConv.eq_iff.mpr ⟨Conv.refl _, Conv.of_red (red_pred b)⟩)
 
 theorem RJ.orI₁ {D : Ctx} {t : Term} {A : TF} (B : TF) (h : D ⊢ t ⊩ A) :
-    D ⊢ pair zero (pair (lam (psubst wk t)) (lam (rect (dflt B.ty) K' (app (Term.var 0) zero)))) ⊩
+    D ⊢ pair zero (pair (lam nat (psubst wk t))
+        (lam (nat ⟶ nat) (rect (dflt B.ty) (K' B.ty) (app (Term.var 0) zero)))) ⊩
       orTF A B := by
   refine .pairE .zero ?_
   rw [orBody_inst]
-  refine .pairC (.lamI (h.weaken _)) (.lamI ?_)
+  refine .pairC (.lamI (A := .eq zero zero) (h.weaken _))
+    (.lamI (A := .imp (.eq zero zero) TF.bot) ?_)
   have he : ext (.prf (.imp (.eq zero zero) TF.bot)) D ⊢ app (Term.var 0) zero ⊩ TF.bot :=
     .appI (.var (k := 0) rfl) (.refl (Conv.refl zero))
   exact RJ.botE' (c := zero) he B wk
 
 theorem RJ.orI₂ {D : Ctx} {t : Term} {B : TF} (A : TF) (h : D ⊢ t ⊩ B) :
-    D ⊢ pair (succ zero) (pair (lam (rect (dflt A.ty) K' (Term.var 0))) (lam (psubst wk t))) ⊩
+    D ⊢ pair (succ zero) (pair (lam nat (rect (dflt A.ty) (K' A.ty) (Term.var 0)))
+        (lam (nat ⟶ nat) (psubst wk t))) ⊩
       orTF A B := by
   refine .pairE (.succ .zero) ?_
   rw [orBody_inst]
-  refine .pairC (.lamI ?_) (.lamI (h.weaken _))
+  refine .pairC (.lamI (A := .eq zero (succ zero)) ?_)
+    (.lamI (A := .imp (.eq zero (succ zero)) TF.bot) (h.weaken _))
   have he : ext (.prf (.eq zero (succ zero))) D ⊢ Term.var 0 ⊩ TF.bot := .var (k := 0) rfl
   exact RJ.botE' (c := zero) he A wk
 
@@ -190,19 +194,20 @@ theorem RJ.orE {D : Ctx} {p c₁ c₂ : Term} {A B C : TF} (hp : D ⊢ p ⊩ orT
   -- The motive, with the tag as variable `0`.
   have hfst : HasTypeF (Rz.erase D) (fst p) nat := .fst hp.erase
   -- Base case: tag `0`, use the left branch.
-  have hZ : D ⊢ lam (psubst (scons (app (fst (Term.var 0)) zero) wk) c₁) ⊩
+  have hZ : D ⊢ lam ((nat ⟶ A.ty) ⊗ ((nat ⟶ nat) ⟶ B.ty)) (psubst (scons (app (fst (Term.var 0)) zero) wk) c₁) ⊩
       (TF.imp (orBody A B) (C.subst wk)).inst zero := by
     show D ⊢ _ ⊩ .imp ((orBody A B).inst zero) ((C.subst wk).inst zero)
     rw [orBody_inst, TF.wk_inst]
-    refine .lamI ?_
+    refine .lamI' ?_
     have hh : ext (.prf (.and (.imp (.eq zero zero) A) (.imp (.imp (.eq zero zero) TF.bot) B))) D ⊢
         app (fst (Term.var 0)) zero ⊩ A.subst wk :=
       .appI (.fstC (.var (k := 0) rfl)) (.refl (Conv.refl _))
     have := h₁.subst ((SubstOK.wk _).cons hh)
     rwa [TF.subst_wk_scons] at this
   -- Step case: tag `S m`, use the right branch.
-  have hS : D ⊢ lam (lam (lam (psubst (scons (app (snd (Term.var 0))
-        (lam (rect (dflt nat) K' (Term.var 0)))) w3) c₂))) ⊩
+  have hS : D ⊢ lam nat (lam (TF.imp (orBody A B) (C.subst wk)).ty
+      (lam (((orBody A B).subst TF.succσ).subst wk).ty (psubst (scons (app (snd (Term.var 0))
+        (lam nat (rect (dflt nat) (K' nat) (Term.var 0)))) w3) c₂))) ⊩
       .all (.imp (TF.imp (orBody A B) (C.subst wk))
         ((TF.imp (orBody A B) (C.subst wk)).subst TF.succσ)) := by
     refine .lamA (.lamI (.lamI ?_))
@@ -212,8 +217,8 @@ theorem RJ.orE {D : Ctx} {p c₁ c₂ : Term} {A B C : TF} (hp : D ⊢ p ⊩ orT
       ((SubstOK.wk _).comp (SubstOK.wk _)).comp (SubstOK.wk _)
     have hneg : ext (.prf (((orBody A B).subst TF.succσ).subst wk))
         (ext (.prf (TF.imp (orBody A B) (C.subst wk))) (ext .obj D)) ⊢
-        lam (rect (dflt nat) K' (Term.var 0)) ⊩ .imp (.eq zero (succ (Term.var 2))) TF.bot := by
-      refine .lamI ?_
+        lam nat (rect (dflt nat) (K' nat) (Term.var 0)) ⊩ .imp (.eq zero (succ (Term.var 2))) TF.bot := by
+      refine .lamI' ?_
       exact RJ.botE' (.var (k := 0) rfl) TF.bot wk
     have hv : ext (.prf (((orBody A B).subst TF.succσ).subst wk))
         (ext (.prf (TF.imp (orBody A B) (C.subst wk))) (ext .obj D)) ⊢ Term.var 0 ⊩
@@ -324,9 +329,9 @@ theorem hsound {Γ : List HA.Formula} {φ : HA.Formula} (h : HA.Proves Γ φ) :
     obtain ⟨p, hp⟩ := ih₁ hc
     obtain ⟨e, he⟩ := ih₂ (hc.bind.cons _)
     rw [toTF_wk] at he
-    have hL : D ⊢ lam (lam e) ⊩ .all (.imp (toTF (up ρ) φ) (toTF (up ρ) ψ.lift)) :=
+    have hL : D ⊢ lam nat (lam (toTF (up ρ) φ).ty e) ⊩ .all (.imp (toTF (up ρ) φ) (toTF (up ρ) ψ.lift)) :=
       .lamA (.lamI he)
-    have hres : D ⊢ app (app (lam (lam e)) (fst p)) (snd p) ⊩ (toTF (up ρ) ψ.lift).inst (fst p) :=
+    have hres : D ⊢ app (app (lam nat (lam (toTF (up ρ) φ).ty e)) (fst p)) (snd p) ⊩ (toTF (up ρ) ψ.lift).inst (fst p) :=
       RJ.appI (RJ.appA hL (.fst hp.erase)) (RJ.sndE hp)
     rw [toTF_lift_inst] at hres
     exact ⟨_, hres⟩
@@ -412,14 +417,14 @@ theorem forall_exists (N : NatNorm) {φ : HA.Formula} (h : HA.Proves [] (.all (.
   rw [toTF_ρ₀] at h₁
   generalize psubst ρ₀ t = T at h₁ h₂
   simp only [toTF, TF.ty] at h₁ h₂
-  refine ⟨lam (fst (app (sh T) (Term.var 0))),
+  refine ⟨lam nat (fst (app (sh T) (Term.var 0))),
     .lam (.fst (.app h₂.sh (HasType.var (n := 0) (Γ := [nat]) (by simp)))), fun n => ?_⟩
   have hA := RJ.appA h₁ ((numeral_typed (Γ := []) n).toF (erase D₀))
   have hS := RJ.sndE hA
   have hfT : HasType [] (fst (app T (numeral n))) nat := .fst (.app h₂ (numeral_typed n))
   obtain ⟨m, hm⟩ := N _ hfT
-  have hβ : app (lam (fst (app (sh T) (Term.var 0)))) (numeral n) ⟶* fst (app T (numeral n)) := by
-    have := red_beta_psubst Term.var (fst (app (sh T) (Term.var 0))) (numeral n)
+  have hβ : app (lam nat (fst (app (sh T) (Term.var 0)))) (numeral n) ⟶* fst (app T (numeral n)) := by
+    have := red_beta_psubst (A := nat) Term.var (fst (app (sh T) (Term.var 0))) (numeral n)
     rw [psubst_var] at this
     refine .single ?_
     simpa [psubst, psubst_var] using this

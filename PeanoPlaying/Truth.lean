@@ -178,12 +178,12 @@ theorem RJ.ballCase (φ : HA.Formula) (e : Nat → Nat) : ∀ (L : Nat),
       have hk : HasTypeF (Rz.erase D₃) (Term.var 2) nat := by
         refine .var' ?_
         simp only [D₃, D₂, erase_ext, scons_succ, scons_zero, Entry.ty]
-      have hlt : D₃ ⊢ pair (Term.var 2) (rect zero K' (Term.var 0)) ⊩ LtF (sh (sh (sh x))) L := by
+      have hlt : D₃ ⊢ pair (Term.var 2) (rect zero (K' nat) (Term.var 0)) ⊩ LtF (sh (sh (sh x))) L := by
         refine .pairE hk ?_
         rw [LtF_inst]; exact he
       obtain ⟨r, hr⟩ := ih (fun n hn => hyp n (by omega)) D₃ _ _ hx3 hlt
       have h' : D₃ ⊢ r ⊩ (Fam φ e (sh (sh x))).subst wk := by rw [Fam_subst, ← sh_eq]; exact hr
-      have h'' : D₂ ⊢ lam r ⊩ (A.subst TF.succσ).subst wk := by rw [hAS]; exact .lamI h'
+      have h'' : D₂ ⊢ lam nat r ⊩ (A.subst TF.succσ).subst wk := by rw [hAS]; exact .lamI' h'
       exact ⟨_, .lamA (.lamI h'')⟩
     obtain ⟨z, hz⟩ := hz
     obtain ⟨s, hs⟩ := hs
@@ -217,7 +217,7 @@ theorem RJ.ball (φ : HA.Formula) (e : Nat → Nat) (m : Nat)
     simp only [D₁, ext, scons_zero, Entry.subst, LtF, TF.subst, psubst, psubst_numeral,
       psubst_addStep, up_zero, up_succ, wk_apply, sh_var]
   obtain ⟨r, hr⟩ := RJ.ballCase φ e (e m) hyp' D₁ _ _ hx hh
-  refine ⟨lam (lam r), ?_⟩
+  refine ⟨lam nat (lam (nat ⊗ nat) r), ?_⟩
   -- the translated formula
   have hT : toTF (numEnv e) (ballF m φ) =
       .all (.imp (LtF (Term.var 0) (e m)) (Fam φ e (Term.var 0))) := by
@@ -229,7 +229,7 @@ theorem RJ.ball (φ : HA.Formula) (e : Nat → Nat) (m : Nat)
     rw [hm, toTF_up_numEnv]
     rfl
   rw [hT]
-  refine .lamA (.lamI ?_)
+  refine .lamA (.lamI' ?_)
   rw [Fam_subst]
   exact hr
 
@@ -318,9 +318,9 @@ theorem Pos.sound (N : NatNorm) {φ : HA.Formula} (hφ : Pos φ) :
     | zero =>
       exact .inl (ih₁ e _ (.appI (.fstC hb) (.refl (Conv.refl _))))
     | succ k =>
-      have hneg : D₀ ⊢ lam (rect (dflt TF.bot.ty) K' (Term.var 0)) ⊩
+      have hneg : D₀ ⊢ lam nat (rect (dflt TF.bot.ty) (K' TF.bot.ty) (Term.var 0)) ⊩
           .imp (.eq zero (numeral (k + 1))) TF.bot :=
-        .lamI (RJ.botE' (c := numeral k) (.var (k := 0) (by
+        .lamI' (RJ.botE' (c := numeral k) (.var (k := 0) (by
           simp only [ext, scons_zero, Entry.subst, TF.subst, psubst, psubst_numeral]; rfl)) TF.bot wk)
       exact .inr (ih₂ e _ (.appI (.sndC hb) hneg))
   | ex _ ih =>

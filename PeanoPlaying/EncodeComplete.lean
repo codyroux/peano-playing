@@ -67,25 +67,9 @@ theorem Valid.der {R} (hR : Mono R) {L : List Nat} (h : Valid R L) {f : Nat} (hf
 /-! ## The typing rules -/
 
 theorem RTy.mono : Mono RTy := by
-  intro E E' x hE h
-  rcases h with h | ⟨A, B, G, k, rfl, h₁⟩ | ⟨G, m, A, rfl, h₁⟩ | ⟨G, a, b, A, B, rfl, h₁, h₂⟩ |
-    ⟨G, a, A, B, rfl, h₁⟩ | h | ⟨G, a, rfl, h₁⟩ | ⟨G, z, f, a, A, rfl, h₁, h₂, h₃⟩ |
-    ⟨G, a, b, A, B, rfl, h₁, h₂⟩ | ⟨G, a, A, B, rfl, h₁⟩ | ⟨G, a, A, B, rfl, h₁⟩
-  · exact .inl h
-  · exact .inr (.inl ⟨A, B, G, k, rfl, hE _ h₁⟩)
-  · exact .inr (.inr (.inl ⟨G, m, A, rfl, hE _ h₁⟩))
-  · exact .inr (.inr (.inr (.inl ⟨G, a, b, A, B, rfl, hE _ h₁, hE _ h₂⟩)))
-  · exact .inr (.inr (.inr (.inr (.inl ⟨G, a, A, B, rfl, hE _ h₁⟩))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inl h)))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨G, a, rfl, hE _ h₁⟩))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
-      ⟨G, z, f, a, A, rfl, hE _ h₁, hE _ h₂, hE _ h₃⟩)))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
-      ⟨G, a, b, A, B, rfl, hE _ h₁, hE _ h₂⟩))))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
-      ⟨G, a, A, B, rfl, hE _ h₁⟩)))))))))
-  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
-      ⟨G, a, A, B, rfl, hE _ h₁⟩)))))))))
+  intro E E' x hE
+  unfold RTy
+  mono_tac hE
 
 /-- A single derivation step: from valid lists deriving the premises, a
 valid list deriving the conclusion. -/
@@ -102,6 +86,22 @@ theorem mem_flat {Ls : List (List Nat)} {L : List Nat} {y : Nat} (hL : L ∈ Ls)
 theorem Valid.step {Ls : List (List Nat)} (hv : ∀ L ∈ Ls, Valid RTy L) {x : Nat}
     (hx : RTy (fun y => y ∈ Ls.flatten) x) : ∃ L, Valid RTy L ∧ x ∈ L :=
   ⟨_, (Valid.flatten hv).snoc hx, by simp⟩
+
+theorem ok_complete : ∀ A : Ty, ∃ L, Valid RTy L ∧ okF (tyCode A) ∈ L
+  | .nat => Valid.step (Ls := []) (by simp)
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl))))))))))))
+  | .arrow A B => by
+    obtain ⟨L₁, h₁, m₁⟩ := ok_complete A
+    obtain ⟨L₂, h₂, m₂⟩ := ok_complete B
+    exact Valid.step (Ls := [L₁, L₂]) (by simp [h₁, h₂])
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
+        ⟨_, _, rfl, mem_flat (by simp) m₁, mem_flat (by simp) m₂⟩)))))))))))))
+  | .prod A B => by
+    obtain ⟨L₁, h₁, m₁⟩ := ok_complete A
+    obtain ⟨L₂, h₂, m₂⟩ := ok_complete B
+    exact Valid.step (Ls := [L₁, L₂]) (by simp [h₁, h₂])
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
+        ⟨_, _, rfl, mem_flat (by simp) m₁, mem_flat (by simp) m₂⟩)))))))))))))
 
 theorem lookup_complete : ∀ (Γ : List Ty) (k : Nat) (h : k < Γ.length),
     ∃ L, Valid RTy L ∧ lkF (ctxCode Γ) k (tyCode Γ[k]) ∈ L
@@ -124,10 +124,12 @@ theorem typing_complete {Γ : List Ty} {t : Term} {A : Ty} (h : HasType Γ t A) 
     obtain ⟨L₂, h₂, m₂⟩ := ih₂
     exact Valid.step (Ls := [L₁, L₂]) (by simp [h₁, h₂])
       (.inr (.inr (.inr (.inl ⟨_, _, _, _, _, rfl, mem_flat (by simp) m₁, mem_flat (by simp) m₂⟩))))
-  | lam _ ih =>
+  | @lam A _ _ _ _ ih =>
     obtain ⟨L, hL, hm⟩ := ih
-    exact Valid.step (Ls := [L]) (by simpa using hL)
-      (.inr (.inr (.inr (.inr (.inl ⟨_, _, _, _, rfl, mem_flat (by simp) hm⟩)))))
+    obtain ⟨L', hL', hm'⟩ := ok_complete A
+    exact Valid.step (Ls := [L, L']) (by simp [hL, hL'])
+      (.inr (.inr (.inr (.inr (.inl
+        ⟨_, _, _, _, rfl, mem_flat (by simp) hm, mem_flat (by simp) hm'⟩)))))
   | zero => exact Valid.step (Ls := []) (by simp) (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, rfl⟩))))))
   | succ _ ih =>
     obtain ⟨L, hL, hm⟩ := ih
@@ -154,8 +156,8 @@ theorem typing_complete {Γ : List Ty} {t : Term} {A : Ty} (h : HasType Γ t A) 
   | snd _ ih =>
     obtain ⟨L, hL, hm⟩ := ih
     exact Valid.step (Ls := [L]) (by simpa using hL)
-      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr
-        ⟨_, _, _, _, rfl, mem_flat (by simp) hm⟩))))))))))
+      (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl
+        ⟨_, _, _, _, rfl, mem_flat (by simp) hm⟩)))))))))))
 
 /-- **Completeness of `Typed`**. -/
 theorem typed_complete {t : Term} (h : HasType [] t .nat) (m : Nat) :
