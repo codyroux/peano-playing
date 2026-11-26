@@ -20,6 +20,8 @@ open HA Rz Rz.DSL D PT
 
 namespace D
 @[simp] def fLtH (a b : T) : F := fun d => HA.Formula.lt (a d) (b d)
+/-- Internal `<`, displayed like the meta one. -/
+infix:50 " <ₕ " => fLtH
 end D
 
 
@@ -144,13 +146,20 @@ theorem mono_JustPf : HA.monoCheck 0 JustPf = true := by decide
 namespace D
 /-- Derivability in the proof tables. -/
 @[simp] def fDerP (f : T) : F := fun d => HA.Formula.der JustPf (f d)
-@[simp] def OtH (d t s r : PT) : F := buildF (otP d t s r) fDerP
-@[simp] def OfH (d φ s ψ : PT) : F := buildF (ofP d φ s ψ) fDerP
-@[simp] def CtH (t : PT) : F := buildF (ctP t) fDerP
-@[simp] def PfH (G φ : PT) : F := buildF (pfP G φ) fDerP
-@[simp] def OcH (φ t ψ : PT) : F := buildF (ocP φ t ψ) fDerP
-@[simp] def IoH (φ a φ₀ φa φs : PT) : F := buildF (ioP φ a φ₀ φa φs) fDerP
-@[simp] def EoH (φ t u φt φu : PT) : F := buildF (eoP φ t u φt φu) fDerP
+/-- `OpenTm d t s r`: opening bound index `d` of term code `t` with `s` gives `r`. -/
+@[simp] def OpenTm (d t s r : PT) : F := buildF (otP d t s r) fDerP
+/-- `OpenFm d φ s ψ`: opening bound index `d` of formula code `φ` with `s` gives `ψ`. -/
+@[simp] def OpenFm (d φ s ψ : PT) : F := buildF (ofP d φ s ψ) fDerP
+/-- `ClosedTm t`: term code `t` is closed (no bound indices; parameters allowed). -/
+@[simp] def ClosedTm (t : PT) : F := buildF (ctP t) fDerP
+/-- `Deriv G φ`: the sequent `G ⊢ φ` (context code `G`, formula code `φ`) is derivable. -/
+@[simp] def Deriv (G φ : PT) : F := buildF (pfP G φ) fDerP
+/-- `OpenClosed φ t ψ`: `t` is a closed term and opening index 0 of `φ` with `t` gives `ψ`. -/
+@[simp] def OpenClosed (φ t ψ : PT) : F := buildF (ocP φ t ψ) fDerP
+/-- `OpenInd φ a φ₀ φa φs`: the three openings of `φ` used by induction: at `0`, at parameter `a`, at `S a`. -/
+@[simp] def OpenInd (φ a φ₀ φa φs : PT) : F := buildF (ioP φ a φ₀ φa φs) fDerP
+/-- `OpenEq φ t u φt φu`: the closed openings of `φ` at `t` and at `u` (for equality substitution). -/
+@[simp] def OpenEq (φ t u φt φu : PT) : F := buildF (eoP φ t u φt φu) fDerP
 end D
 
 /-- Prove an `∃`/`∧`/`∨` goal from the context, trying disjuncts in turn. -/
@@ -167,7 +176,7 @@ macro_rules
          | (apply HA.Proves.orI₂; pf_search)))
 
 /-- Unfold the DSL into HA syntax. -/
-macro "pf_simp" : tactic => `(tactic| simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fDerP, OtH, OfH, CtH, PfH, OcH, IoH, EoH, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, botP, andP, orP, impP, exP, allP, cnsP, otP, ofP, ctP, pfP, ocP, ioP, eoP, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub])
+macro "pf_simp" : tactic => `(tactic| simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fDerP, OpenTm, OpenFm, ClosedTm, Deriv, OpenClosed, OpenInd, OpenEq, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, botP, andP, orP, impP, exP, allP, cnsP, otP, ofP, ctP, pfP, ocP, ioP, eoP, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub])
 
 /-- Unfold `rule JustPf` in the goal (and its context), keeping the disjunction. -/
 macro "pf_rule" : tactic => `(tactic| (
@@ -177,14 +186,15 @@ macro "pf_rule" : tactic => `(tactic| (
 
 /-- Unfold the rule formulas. -/
 macro "pf_body" : tactic => `(tactic| (
-  simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fDerP, OtH, OfH, CtH, PfH, OcH, IoH, EoH, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, botP, andP, orP, impP, exP, allP, cnsP, otP, ofP, ctP, pfP, ocP, ioP, eoP, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub]
+  simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fDerP, OpenTm, OpenFm, ClosedTm, Deriv, OpenClosed, OpenInd, OpenEq, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, botP, andP, orP, impP, exP, allP, cnsP, otP, ofP, ctP, pfP, ocP, ioP, eoP, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub]
   try ha_simp
   try simp only [HA.ruleσ]
   try ha_simp))
 
 
 set_option maxHeartbeats 0 in
-theorem I_otBvLt : [] ⊢ₕ (fAll fun d => fAll fun k => fAll fun u => fAll fun c0 => fImp (fIsF c0 (bvP (pv k))) (fImp (fLtH k d) (OtH (pv d) (pv c0) (pv u) (pv c0)))) 0 := by
+theorem I_otBvLt : [] ⊢ₕ (∀ₕ d k u c0,
+    fIsF c0 (bvP (pv k)) →ₕ k <ₕ d →ₕ OpenTm (pv d) (pv c0) (pv u) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -195,7 +205,8 @@ theorem I_otBvLt : [] ⊢ₕ (fAll fun d => fAll fun k => fAll fun u => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otBvGt : [] ⊢ₕ (fAll fun d => fAll fun k => fAll fun u => fAll fun c0 => fImp (fIsF c0 (bvP (pv k))) (fImp (fLtH d k) (OtH (pv d) (pv c0) (pv u) (pv c0)))) 0 := by
+theorem I_otBvGt : [] ⊢ₕ (∀ₕ d k u c0,
+    fIsF c0 (bvP (pv k)) →ₕ d <ₕ k →ₕ OpenTm (pv d) (pv c0) (pv u) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -207,7 +218,8 @@ theorem I_otBvGt : [] ⊢ₕ (fAll fun d => fAll fun k => fAll fun u => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otBvEq : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (fIsF c0 (bvP (pv d))) (OtH (pv d) (pv c0) (pv u) (pv u))) 0 := by
+theorem I_otBvEq : [] ⊢ₕ (∀ₕ d u c0,
+    fIsF c0 (bvP (pv d)) →ₕ OpenTm (pv d) (pv c0) (pv u) (pv u)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -219,7 +231,8 @@ theorem I_otBvEq : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otPv : [] ⊢ₕ (fAll fun d => fAll fun a => fAll fun u => fAll fun c0 => fImp (fIsF c0 (pvP (pv a))) (OtH (pv d) (pv c0) (pv u) (pv c0))) 0 := by
+theorem I_otPv : [] ⊢ₕ (∀ₕ d a u c0,
+    fIsF c0 (pvP (pv a)) →ₕ OpenTm (pv d) (pv c0) (pv u) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -231,7 +244,7 @@ theorem I_otPv : [] ⊢ₕ (fAll fun d => fAll fun a => fAll fun u => fAll fun c
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otZ : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (fIsF c0 zP) (OtH (pv d) (pv c0) (pv u) (pv c0))) 0 := by
+theorem I_otZ : [] ⊢ₕ (∀ₕ d u c0, fIsF c0 zP →ₕ OpenTm (pv d) (pv c0) (pv u) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -243,7 +256,9 @@ theorem I_otZ : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (fIsF
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otS : [] ⊢ₕ (fAll fun d => fAll fun w => fAll fun u => fAll fun r => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (sP (pv w))) (fImp (fIsF c1 (sP (pv r))) (fImp (OtH (pv d) (pv w) (pv u) (pv r)) (OtH (pv d) (pv c0) (pv u) (pv c1))))) 0 := by
+theorem I_otS : [] ⊢ₕ (∀ₕ d w u r c0 c1,
+    fIsF c0 (sP (pv w)) →ₕ fIsF c1 (sP (pv r)) →ₕ OpenTm (pv d) (pv w) (pv u) (pv r) →ₕ
+    OpenTm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -255,7 +270,10 @@ theorem I_otS : [] ⊢ₕ (fAll fun d => fAll fun w => fAll fun u => fAll fun r 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otA : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll fun u => fAll fun r₁ => fAll fun r₂ => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (aP (pv w₁) (pv w₂))) (fImp (fIsF c1 (aP (pv r₁) (pv r₂))) (fImp (OtH (pv d) (pv w₁) (pv u) (pv r₁)) (fImp (OtH (pv d) (pv w₂) (pv u) (pv r₂)) (OtH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_otA : [] ⊢ₕ (∀ₕ d w₁ w₂ u r₁ r₂ c0 c1,
+    fIsF c0 (aP (pv w₁) (pv w₂)) →ₕ fIsF c1 (aP (pv r₁) (pv r₂)) →ₕ
+    OpenTm (pv d) (pv w₁) (pv u) (pv r₁) →ₕ OpenTm (pv d) (pv w₂) (pv u) (pv r₂) →ₕ
+    OpenTm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -267,7 +285,10 @@ theorem I_otA : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_otM : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll fun u => fAll fun r₁ => fAll fun r₂ => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (mP (pv w₁) (pv w₂))) (fImp (fIsF c1 (mP (pv r₁) (pv r₂))) (fImp (OtH (pv d) (pv w₁) (pv u) (pv r₁)) (fImp (OtH (pv d) (pv w₂) (pv u) (pv r₂)) (OtH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_otM : [] ⊢ₕ (∀ₕ d w₁ w₂ u r₁ r₂ c0 c1,
+    fIsF c0 (mP (pv w₁) (pv w₂)) →ₕ fIsF c1 (mP (pv r₁) (pv r₂)) →ₕ
+    OpenTm (pv d) (pv w₁) (pv u) (pv r₁) →ₕ OpenTm (pv d) (pv w₂) (pv u) (pv r₂) →ₕ
+    OpenTm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -279,7 +300,10 @@ theorem I_otM : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofEq : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll fun u => fAll fun r₁ => fAll fun r₂ => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (eqP (pv w₁) (pv w₂))) (fImp (fIsF c1 (eqP (pv r₁) (pv r₂))) (fImp (OtH (pv d) (pv w₁) (pv u) (pv r₁)) (fImp (OtH (pv d) (pv w₂) (pv u) (pv r₂)) (OfH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_ofEq : [] ⊢ₕ (∀ₕ d w₁ w₂ u r₁ r₂ c0 c1,
+    fIsF c0 (eqP (pv w₁) (pv w₂)) →ₕ fIsF c1 (eqP (pv r₁) (pv r₂)) →ₕ
+    OpenTm (pv d) (pv w₁) (pv u) (pv r₁) →ₕ OpenTm (pv d) (pv w₂) (pv u) (pv r₂) →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -291,7 +315,7 @@ theorem I_ofEq : [] ⊢ₕ (fAll fun d => fAll fun w₁ => fAll fun w₂ => fAll
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofBot : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (fIsF c0 botP) (OfH (pv d) (pv c0) (pv u) (pv c0))) 0 := by
+theorem I_ofBot : [] ⊢ₕ (∀ₕ d u c0, fIsF c0 botP →ₕ OpenFm (pv d) (pv c0) (pv u) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -303,7 +327,10 @@ theorem I_ofBot : [] ⊢ₕ (fAll fun d => fAll fun u => fAll fun c0 => fImp (fI
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofAnd : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fun u => fAll fun φ' => fAll fun ψ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (andP (pv φ) (pv ψ))) (fImp (fIsF c1 (andP (pv φ') (pv ψ'))) (fImp (OfH (pv d) (pv φ) (pv u) (pv φ')) (fImp (OfH (pv d) (pv ψ) (pv u) (pv ψ')) (OfH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_ofAnd : [] ⊢ₕ (∀ₕ d φ ψ u φ' ψ' c0 c1,
+    fIsF c0 (andP (pv φ) (pv ψ)) →ₕ fIsF c1 (andP (pv φ') (pv ψ')) →ₕ
+    OpenFm (pv d) (pv φ) (pv u) (pv φ') →ₕ OpenFm (pv d) (pv ψ) (pv u) (pv ψ') →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -315,7 +342,10 @@ theorem I_ofAnd : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fu
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofOr : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fun u => fAll fun φ' => fAll fun ψ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (orP (pv φ) (pv ψ))) (fImp (fIsF c1 (orP (pv φ') (pv ψ'))) (fImp (OfH (pv d) (pv φ) (pv u) (pv φ')) (fImp (OfH (pv d) (pv ψ) (pv u) (pv ψ')) (OfH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_ofOr : [] ⊢ₕ (∀ₕ d φ ψ u φ' ψ' c0 c1,
+    fIsF c0 (orP (pv φ) (pv ψ)) →ₕ fIsF c1 (orP (pv φ') (pv ψ')) →ₕ
+    OpenFm (pv d) (pv φ) (pv u) (pv φ') →ₕ OpenFm (pv d) (pv ψ) (pv u) (pv ψ') →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -327,7 +357,10 @@ theorem I_ofOr : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofImp : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fun u => fAll fun φ' => fAll fun ψ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (impP (pv φ) (pv ψ))) (fImp (fIsF c1 (impP (pv φ') (pv ψ'))) (fImp (OfH (pv d) (pv φ) (pv u) (pv φ')) (fImp (OfH (pv d) (pv ψ) (pv u) (pv ψ')) (OfH (pv d) (pv c0) (pv u) (pv c1)))))) 0 := by
+theorem I_ofImp : [] ⊢ₕ (∀ₕ d φ ψ u φ' ψ' c0 c1,
+    fIsF c0 (impP (pv φ) (pv ψ)) →ₕ fIsF c1 (impP (pv φ') (pv ψ')) →ₕ
+    OpenFm (pv d) (pv φ) (pv u) (pv φ') →ₕ OpenFm (pv d) (pv ψ) (pv u) (pv ψ') →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -339,7 +372,9 @@ theorem I_ofImp : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun ψ => fAll fu
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofEx : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun u => fAll fun φ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (exP (pv φ))) (fImp (fIsF c1 (exP (pv φ'))) (fImp (OfH (ps (pv d)) (pv φ) (pv u) (pv φ')) (OfH (pv d) (pv c0) (pv u) (pv c1))))) 0 := by
+theorem I_ofEx : [] ⊢ₕ (∀ₕ d φ u φ' c0 c1,
+    fIsF c0 (exP (pv φ)) →ₕ fIsF c1 (exP (pv φ')) →ₕ OpenFm (ps (pv d)) (pv φ) (pv u) (pv φ') →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -351,7 +386,9 @@ theorem I_ofEx : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun u => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ofAll : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun u => fAll fun φ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (allP (pv φ))) (fImp (fIsF c1 (allP (pv φ'))) (fImp (OfH (ps (pv d)) (pv φ) (pv u) (pv φ')) (OfH (pv d) (pv c0) (pv u) (pv c1))))) 0 := by
+theorem I_ofAll : [] ⊢ₕ (∀ₕ d φ u φ' c0 c1,
+    fIsF c0 (allP (pv φ)) →ₕ fIsF c1 (allP (pv φ')) →ₕ OpenFm (ps (pv d)) (pv φ) (pv u) (pv φ') →ₕ
+    OpenFm (pv d) (pv c0) (pv u) (pv c1)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -363,7 +400,7 @@ theorem I_ofAll : [] ⊢ₕ (fAll fun d => fAll fun φ => fAll fun u => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ctPv : [] ⊢ₕ (fAll fun a => fAll fun c0 => fImp (fIsF c0 (pvP (pv a))) (CtH (pv c0))) 0 := by
+theorem I_ctPv : [] ⊢ₕ (∀ₕ a c0, fIsF c0 (pvP (pv a)) →ₕ ClosedTm (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -375,7 +412,7 @@ theorem I_ctPv : [] ⊢ₕ (fAll fun a => fAll fun c0 => fImp (fIsF c0 (pvP (pv 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ctZ : [] ⊢ₕ (fAll fun c0 => fImp (fIsF c0 zP) (CtH (pv c0))) 0 := by
+theorem I_ctZ : [] ⊢ₕ (∀ₕ c0, fIsF c0 zP →ₕ ClosedTm (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -387,7 +424,7 @@ theorem I_ctZ : [] ⊢ₕ (fAll fun c0 => fImp (fIsF c0 zP) (CtH (pv c0))) 0 := 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ctS : [] ⊢ₕ (fAll fun w => fAll fun c0 => fImp (fIsF c0 (sP (pv w))) (fImp (CtH (pv w)) (CtH (pv c0)))) 0 := by
+theorem I_ctS : [] ⊢ₕ (∀ₕ w c0, fIsF c0 (sP (pv w)) →ₕ ClosedTm (pv w) →ₕ ClosedTm (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -399,7 +436,8 @@ theorem I_ctS : [] ⊢ₕ (fAll fun w => fAll fun c0 => fImp (fIsF c0 (sP (pv w)
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ctA : [] ⊢ₕ (fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (aP (pv w) (pv u))) (fImp (CtH (pv w)) (fImp (CtH (pv u)) (CtH (pv c0))))) 0 := by
+theorem I_ctA : [] ⊢ₕ (∀ₕ w u c0,
+    fIsF c0 (aP (pv w) (pv u)) →ₕ ClosedTm (pv w) →ₕ ClosedTm (pv u) →ₕ ClosedTm (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -411,7 +449,8 @@ theorem I_ctA : [] ⊢ₕ (fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ctM : [] ⊢ₕ (fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (mP (pv w) (pv u))) (fImp (CtH (pv w)) (fImp (CtH (pv u)) (CtH (pv c0))))) 0 := by
+theorem I_ctM : [] ⊢ₕ (∀ₕ w u c0,
+    fIsF c0 (mP (pv w) (pv u)) →ₕ ClosedTm (pv w) →ₕ ClosedTm (pv u) →ₕ ClosedTm (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -423,7 +462,7 @@ theorem I_ctM : [] ⊢ₕ (fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_hyp : [] ⊢ₕ (fAll fun φ => fAll fun G => fAll fun c0 => fImp (fIsF c0 (cnsP (pv φ) (pv G))) (PfH (pv c0) (pv φ))) 0 := by
+theorem I_hyp : [] ⊢ₕ (∀ₕ φ G c0, fIsF c0 (cnsP (pv φ) (pv G)) →ₕ Deriv (pv c0) (pv φ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -435,7 +474,8 @@ theorem I_hyp : [] ⊢ₕ (fAll fun φ => fAll fun G => fAll fun c0 => fImp (fIs
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_weak : [] ⊢ₕ (fAll fun φ => fAll fun ψ => fAll fun G => fAll fun c0 => fImp (fIsF c0 (cnsP (pv ψ) (pv G))) (fImp (PfH (pv G) (pv φ)) (PfH (pv c0) (pv φ)))) 0 := by
+theorem I_weak : [] ⊢ₕ (∀ₕ φ ψ G c0,
+    fIsF c0 (cnsP (pv ψ) (pv G)) →ₕ Deriv (pv G) (pv φ) →ₕ Deriv (pv c0) (pv φ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -447,7 +487,9 @@ theorem I_weak : [] ⊢ₕ (fAll fun φ => fAll fun ψ => fAll fun G => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_andI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (andP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv φ)) (fImp (PfH (pv G) (pv ψ)) (PfH (pv G) (pv c0))))) 0 := by
+theorem I_andI : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (andP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv φ) →ₕ Deriv (pv G) (pv ψ) →ₕ
+    Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -459,7 +501,8 @@ theorem I_andI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_andE₁ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (andP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv c0)) (PfH (pv G) (pv φ)))) 0 := by
+theorem I_andE₁ : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (andP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv c0) →ₕ Deriv (pv G) (pv φ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -471,7 +514,8 @@ theorem I_andE₁ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_andE₂ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (andP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv c0)) (PfH (pv G) (pv ψ)))) 0 := by
+theorem I_andE₂ : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (andP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv c0) →ₕ Deriv (pv G) (pv ψ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -483,7 +527,8 @@ theorem I_andE₂ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_orI₁ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (orP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv φ)) (PfH (pv G) (pv c0)))) 0 := by
+theorem I_orI₁ : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (orP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv φ) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -495,7 +540,8 @@ theorem I_orI₁ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_orI₂ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (orP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv ψ)) (PfH (pv G) (pv c0)))) 0 := by
+theorem I_orI₂ : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (orP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv ψ) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -507,7 +553,9 @@ theorem I_orI₂ : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_orE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun χ => fAll fun c0 => fAll fun c1 => fAll fun c2 => fImp (fIsF c0 (orP (pv φ) (pv ψ))) (fImp (fIsF c1 (cnsP (pv φ) (pv G))) (fImp (fIsF c2 (cnsP (pv ψ) (pv G))) (fImp (PfH (pv G) (pv c0)) (fImp (PfH (pv c1) (pv χ)) (fImp (PfH (pv c2) (pv χ)) (PfH (pv G) (pv χ)))))))) 0 := by
+theorem I_orE : [] ⊢ₕ (∀ₕ G φ ψ χ c0 c1 c2,
+    fIsF c0 (orP (pv φ) (pv ψ)) →ₕ fIsF c1 (cnsP (pv φ) (pv G)) →ₕ fIsF c2 (cnsP (pv ψ) (pv G)) →ₕ
+    Deriv (pv G) (pv c0) →ₕ Deriv (pv c1) (pv χ) →ₕ Deriv (pv c2) (pv χ) →ₕ Deriv (pv G) (pv χ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -519,7 +567,9 @@ theorem I_orE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_impI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (impP (pv φ) (pv ψ))) (fImp (fIsF c1 (cnsP (pv φ) (pv G))) (fImp (PfH (pv c1) (pv ψ)) (PfH (pv G) (pv c0))))) 0 := by
+theorem I_impI : [] ⊢ₕ (∀ₕ G φ ψ c0 c1,
+    fIsF c0 (impP (pv φ) (pv ψ)) →ₕ fIsF c1 (cnsP (pv φ) (pv G)) →ₕ Deriv (pv c1) (pv ψ) →ₕ
+    Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -531,7 +581,9 @@ theorem I_impI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_impE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (impP (pv φ) (pv ψ))) (fImp (PfH (pv G) (pv c0)) (fImp (PfH (pv G) (pv φ)) (PfH (pv G) (pv ψ))))) 0 := by
+theorem I_impE : [] ⊢ₕ (∀ₕ G φ ψ c0,
+    fIsF c0 (impP (pv φ) (pv ψ)) →ₕ Deriv (pv G) (pv c0) →ₕ Deriv (pv G) (pv φ) →ₕ
+    Deriv (pv G) (pv ψ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -543,7 +595,8 @@ theorem I_impE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_botE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun c0 => fImp (fIsF c0 botP) (fImp (PfH (pv G) (pv c0)) (PfH (pv G) (pv φ)))) 0 := by
+theorem I_botE : [] ⊢ₕ (∀ₕ G φ c0,
+    fIsF c0 botP →ₕ Deriv (pv G) (pv c0) →ₕ Deriv (pv G) (pv φ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -555,7 +608,9 @@ theorem I_botE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun c0 => fImp (fI
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_allI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun a => fAll fun φ' => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (allP (pv φ))) (fImp (fIsF c1 (pvP (pv a))) (fImp (OfH (pn 0) (pv φ) (pv c1) (pv φ')) (fImp (PfH (pv G) (pv φ')) (fImp (fLtH G a) (fImp (fLtH φ a) (PfH (pv G) (pv c0)))))))) 0 := by
+theorem I_allI : [] ⊢ₕ (∀ₕ G φ a φ' c0 c1,
+    fIsF c0 (allP (pv φ)) →ₕ fIsF c1 (pvP (pv a)) →ₕ OpenFm (pn 0) (pv φ) (pv c1) (pv φ') →ₕ
+    Deriv (pv G) (pv φ') →ₕ G <ₕ a →ₕ φ <ₕ a →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -567,7 +622,8 @@ theorem I_allI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun a => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ocI : [] ⊢ₕ (fAll fun φ => fAll fun w => fAll fun φ' => fImp (OfH (pn 0) (pv φ) (pv w) (pv φ')) (fImp (CtH (pv w)) (OcH (pv φ) (pv w) (pv φ')))) 0 := by
+theorem I_ocI : [] ⊢ₕ (∀ₕ φ w φ',
+    OpenFm (pn 0) (pv φ) (pv w) (pv φ') →ₕ ClosedTm (pv w) →ₕ OpenClosed (pv φ) (pv w) (pv φ')) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -579,7 +635,10 @@ theorem I_ocI : [] ⊢ₕ (fAll fun φ => fAll fun w => fAll fun φ' => fImp (Of
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ioI : [] ⊢ₕ (fAll fun φ => fAll fun a => fAll fun φ₀ => fAll fun φa => fAll fun φs => fAll fun c0 => fAll fun c1 => fAll fun c2 => fImp (fIsF c0 zP) (fImp (fIsF c1 (pvP (pv a))) (fImp (fIsF c2 (sP (pvP (pv a)))) (fImp (OfH (pn 0) (pv φ) (pv c0) (pv φ₀)) (fImp (OfH (pn 0) (pv φ) (pv c1) (pv φa)) (fImp (OfH (pn 0) (pv φ) (pv c2) (pv φs)) (IoH (pv φ) (pv a) (pv φ₀) (pv φa) (pv φs)))))))) 0 := by
+theorem I_ioI : [] ⊢ₕ (∀ₕ φ a φ₀ φa φs c0 c1 c2,
+    fIsF c0 zP →ₕ fIsF c1 (pvP (pv a)) →ₕ fIsF c2 (sP (pvP (pv a))) →ₕ
+    OpenFm (pn 0) (pv φ) (pv c0) (pv φ₀) →ₕ OpenFm (pn 0) (pv φ) (pv c1) (pv φa) →ₕ
+    OpenFm (pn 0) (pv φ) (pv c2) (pv φs) →ₕ OpenInd (pv φ) (pv a) (pv φ₀) (pv φa) (pv φs)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -591,7 +650,9 @@ theorem I_ioI : [] ⊢ₕ (fAll fun φ => fAll fun a => fAll fun φ₀ => fAll f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_eoI : [] ⊢ₕ (fAll fun φ => fAll fun w => fAll fun u => fAll fun φt => fAll fun φu => fImp (OcH (pv φ) (pv w) (pv φt)) (fImp (OcH (pv φ) (pv u) (pv φu)) (EoH (pv φ) (pv w) (pv u) (pv φt) (pv φu)))) 0 := by
+theorem I_eoI : [] ⊢ₕ (∀ₕ φ w u φt φu,
+    OpenClosed (pv φ) (pv w) (pv φt) →ₕ OpenClosed (pv φ) (pv u) (pv φu) →ₕ
+    OpenEq (pv φ) (pv w) (pv u) (pv φt) (pv φu)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -603,7 +664,9 @@ theorem I_eoI : [] ⊢ₕ (fAll fun φ => fAll fun w => fAll fun u => fAll fun �
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_allE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun u => fAll fun φ' => fAll fun c0 => fImp (fIsF c0 (allP (pv φ))) (fImp (PfH (pv G) (pv c0)) (fImp (OcH (pv φ) (pv u) (pv φ')) (PfH (pv G) (pv φ'))))) 0 := by
+theorem I_allE : [] ⊢ₕ (∀ₕ G φ u φ' c0,
+    fIsF c0 (allP (pv φ)) →ₕ Deriv (pv G) (pv c0) →ₕ OpenClosed (pv φ) (pv u) (pv φ') →ₕ
+    Deriv (pv G) (pv φ')) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -615,7 +678,9 @@ theorem I_allE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun u => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_exI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun u => fAll fun φ' => fAll fun c0 => fImp (fIsF c0 (exP (pv φ))) (fImp (PfH (pv G) (pv φ')) (fImp (OcH (pv φ) (pv u) (pv φ')) (PfH (pv G) (pv c0))))) 0 := by
+theorem I_exI : [] ⊢ₕ (∀ₕ G φ u φ' c0,
+    fIsF c0 (exP (pv φ)) →ₕ Deriv (pv G) (pv φ') →ₕ OpenClosed (pv φ) (pv u) (pv φ') →ₕ
+    Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -627,7 +692,10 @@ theorem I_exI : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun u => fAll fun �
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_exE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun a => fAll fun φ' => fAll fun c0 => fAll fun c1 => fAll fun c2 => fImp (fIsF c0 (exP (pv φ))) (fImp (fIsF c1 (pvP (pv a))) (fImp (fIsF c2 (cnsP (pv φ') (pv G))) (fImp (PfH (pv G) (pv c0)) (fImp (OfH (pn 0) (pv φ) (pv c1) (pv φ')) (fImp (PfH (pv c2) (pv ψ)) (fImp (fLtH G a) (fImp (fLtH φ a) (fImp (fLtH ψ a) (PfH (pv G) (pv ψ))))))))))) 0 := by
+theorem I_exE : [] ⊢ₕ (∀ₕ G φ ψ a φ' c0 c1 c2,
+    fIsF c0 (exP (pv φ)) →ₕ fIsF c1 (pvP (pv a)) →ₕ fIsF c2 (cnsP (pv φ') (pv G)) →ₕ
+    Deriv (pv G) (pv c0) →ₕ OpenFm (pn 0) (pv φ) (pv c1) (pv φ') →ₕ Deriv (pv c2) (pv ψ) →ₕ
+    G <ₕ a →ₕ φ <ₕ a →ₕ ψ <ₕ a →ₕ Deriv (pv G) (pv ψ)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -639,7 +707,7 @@ theorem I_exE : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun ψ => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_refl : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (fIsF c0 (eqP (pv w) (pv w))) (PfH (pv G) (pv c0))) 0 := by
+theorem I_refl : [] ⊢ₕ (∀ₕ G w c0, fIsF c0 (eqP (pv w) (pv w)) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -651,7 +719,9 @@ theorem I_refl : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (fIs
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_eqSubst : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun w => fAll fun u => fAll fun φt => fAll fun φu => fAll fun c0 => fImp (fIsF c0 (eqP (pv w) (pv u))) (fImp (PfH (pv G) (pv c0)) (fImp (EoH (pv φ) (pv w) (pv u) (pv φt) (pv φu)) (fImp (PfH (pv G) (pv φt)) (PfH (pv G) (pv φu)))))) 0 := by
+theorem I_eqSubst : [] ⊢ₕ (∀ₕ G φ w u φt φu c0,
+    fIsF c0 (eqP (pv w) (pv u)) →ₕ Deriv (pv G) (pv c0) →ₕ
+    OpenEq (pv φ) (pv w) (pv u) (pv φt) (pv φu) →ₕ Deriv (pv G) (pv φt) →ₕ Deriv (pv G) (pv φu)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -663,7 +733,8 @@ theorem I_eqSubst : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun w => fAll f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_zeroNeSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 botP) (fImp (fIsF c1 (eqP zP (sP (pv w)))) (fImp (PfH (pv G) (pv c1)) (PfH (pv G) (pv c0))))) 0 := by
+theorem I_zeroNeSucc : [] ⊢ₕ (∀ₕ G w c0 c1,
+    fIsF c0 botP →ₕ fIsF c1 (eqP zP (sP (pv w))) →ₕ Deriv (pv G) (pv c1) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -675,7 +746,9 @@ theorem I_zeroNeSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fAl
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_succInj : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (eqP (pv w) (pv u))) (fImp (fIsF c1 (eqP (sP (pv w)) (sP (pv u)))) (fImp (PfH (pv G) (pv c1)) (PfH (pv G) (pv c0))))) 0 := by
+theorem I_succInj : [] ⊢ₕ (∀ₕ G w u c0 c1,
+    fIsF c0 (eqP (pv w) (pv u)) →ₕ fIsF c1 (eqP (sP (pv w)) (sP (pv u))) →ₕ Deriv (pv G) (pv c1) →ₕ
+    Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -687,7 +760,8 @@ theorem I_succInj : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fu
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_addZero : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (fIsF c0 (eqP (aP (pv w) zP) (pv w))) (PfH (pv G) (pv c0))) 0 := by
+theorem I_addZero : [] ⊢ₕ (∀ₕ G w c0,
+    fIsF c0 (eqP (aP (pv w) zP) (pv w)) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -699,7 +773,8 @@ theorem I_addZero : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_addSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (eqP (aP (pv w) (sP (pv u))) (sP (aP (pv w) (pv u))))) (PfH (pv G) (pv c0))) 0 := by
+theorem I_addSucc : [] ⊢ₕ (∀ₕ G w u c0,
+    fIsF c0 (eqP (aP (pv w) (sP (pv u))) (sP (aP (pv w) (pv u)))) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -711,7 +786,8 @@ theorem I_addSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fu
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_mulZero : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (fIsF c0 (eqP (mP (pv w) zP) zP)) (PfH (pv G) (pv c0))) 0 := by
+theorem I_mulZero : [] ⊢ₕ (∀ₕ G w c0,
+    fIsF c0 (eqP (mP (pv w) zP) zP) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -723,7 +799,8 @@ theorem I_mulZero : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun c0 => fImp (
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_mulSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (eqP (mP (pv w) (sP (pv u))) (aP (mP (pv w) (pv u)) (pv w)))) (PfH (pv G) (pv c0))) 0 := by
+theorem I_mulSucc : [] ⊢ₕ (∀ₕ G w u c0,
+    fIsF c0 (eqP (mP (pv w) (sP (pv u))) (aP (mP (pv w) (pv u)) (pv w))) →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -735,7 +812,10 @@ theorem I_mulSucc : [] ⊢ₕ (fAll fun G => fAll fun w => fAll fun u => fAll fu
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem I_ind : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun a => fAll fun φ₀ => fAll fun φa => fAll fun φs => fAll fun c0 => fAll fun c1 => fImp (fIsF c0 (allP (pv φ))) (fImp (fIsF c1 (impP (pv φa) (pv φs))) (fImp (IoH (pv φ) (pv a) (pv φ₀) (pv φa) (pv φs)) (fImp (PfH (pv G) (pv φ₀)) (fImp (PfH (pv G) (pv c1)) (fImp (fLtH G a) (fImp (fLtH φ a) (PfH (pv G) (pv c0))))))))) 0 := by
+theorem I_ind : [] ⊢ₕ (∀ₕ G φ a φ₀ φa φs c0 c1,
+    fIsF c0 (allP (pv φ)) →ₕ fIsF c1 (impP (pv φa) (pv φs)) →ₕ
+    OpenInd (pv φ) (pv a) (pv φ₀) (pv φa) (pv φs) →ₕ Deriv (pv G) (pv φ₀) →ₕ Deriv (pv G) (pv c1) →ₕ
+    G <ₕ a →ₕ φ <ₕ a →ₕ Deriv (pv G) (pv c0)) 0 := by
   pf_simp; ha_intros; ha_split
   ha_build mono_JustPf
   all_goals (
@@ -746,7 +826,21 @@ theorem I_ind : [] ⊢ₕ (fAll fun G => fAll fun φ => fAll fun a => fAll fun �
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_ot : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fun x3 => fImp (OtH (pv x0) (pv x1) (pv x2) (pv x3)) (fOr (fEx fun k' => fAnds [fIsF x1 (bvP (pv k')), fIsF x3 (bvP (pv k')), fLtH k' x0]) (fOr (fEx fun k' => fAnds [fIsF x1 (bvP (pv k')), fIsF x3 (bvP (pv k')), fLtH x0 k']) (fOr (fAnds [fIsF x1 (bvP (pv x0)), fEq x3 x2]) (fOr (fEx fun a' => fAnds [fIsF x1 (pvP (pv a')), fIsF x3 (pvP (pv a'))]) (fOr (fAnds [fIsF x1 zP, fIsF x3 zP]) (fOr (fEx fun w' => fEx fun r' => fAnds [fIsF x1 (sP (pv w')), fIsF x3 (sP (pv r')), OtH (pv x0) (pv w') (pv x2) (pv r')]) (fOr (fEx fun w₁' => fEx fun w₂' => fEx fun r₁' => fEx fun r₂' => fAnds [fIsF x1 (aP (pv w₁') (pv w₂')), fIsF x3 (aP (pv r₁') (pv r₂')), OtH (pv x0) (pv w₁') (pv x2) (pv r₁'), OtH (pv x0) (pv w₂') (pv x2) (pv r₂')]) (fEx fun w₁' => fEx fun w₂' => fEx fun r₁' => fEx fun r₂' => fAnds [fIsF x1 (mP (pv w₁') (pv w₂')), fIsF x3 (mP (pv r₁') (pv r₂')), OtH (pv x0) (pv w₁') (pv x2) (pv r₁'), OtH (pv x0) (pv w₂') (pv x2) (pv r₂')]))))))))) 0 := by
+theorem inv_ot : [] ⊢ₕ (∀ₕ x0 x1 x2 x3,
+    OpenTm (pv x0) (pv x1) (pv x2) (pv x3) →ₕ
+    (∃ₕ k', fAnds [fIsF x1 (bvP (pv k')), fIsF x3 (bvP (pv k')), k' <ₕ x0]) ∨ₕ
+    (∃ₕ k', fAnds [fIsF x1 (bvP (pv k')), fIsF x3 (bvP (pv k')), x0 <ₕ k']) ∨ₕ
+    fAnds [fIsF x1 (bvP (pv x0)), x3 =ₕ x2] ∨ₕ
+    (∃ₕ a', fAnds [fIsF x1 (pvP (pv a')), fIsF x3 (pvP (pv a'))]) ∨ₕ
+    fAnds [fIsF x1 zP, fIsF x3 zP] ∨ₕ
+    (∃ₕ w' r',
+      fAnds [fIsF x1 (sP (pv w')), fIsF x3 (sP (pv r')), OpenTm (pv x0) (pv w') (pv x2) (pv r')]) ∨ₕ
+    (∃ₕ w₁' w₂' r₁' r₂',
+      fAnds [fIsF x1 (aP (pv w₁') (pv w₂')), fIsF x3 (aP (pv r₁') (pv r₂')),
+        OpenTm (pv x0) (pv w₁') (pv x2) (pv r₁'), OpenTm (pv x0) (pv w₂') (pv x2) (pv r₂')]) ∨ₕ
+    ∃ₕ w₁' w₂' r₁' r₂',
+      fAnds [fIsF x1 (mP (pv w₁') (pv w₂')), fIsF x3 (mP (pv r₁') (pv r₂')),
+        OpenTm (pv x0) (pv w₁') (pv x2) (pv r₁'), OpenTm (pv x0) (pv w₂') (pv x2) (pv r₂')]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -759,7 +853,27 @@ theorem inv_ot : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fu
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_of : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fun x3 => fImp (OfH (pv x0) (pv x1) (pv x2) (pv x3)) (fOr (fEx fun w₁' => fEx fun w₂' => fEx fun r₁' => fEx fun r₂' => fAnds [fIsF x1 (eqP (pv w₁') (pv w₂')), fIsF x3 (eqP (pv r₁') (pv r₂')), OtH (pv x0) (pv w₁') (pv x2) (pv r₁'), OtH (pv x0) (pv w₂') (pv x2) (pv r₂')]) (fOr (fAnds [fIsF x1 botP, fIsF x3 botP]) (fOr (fEx fun φ' => fEx fun ψ' => fEx fun φ'' => fEx fun ψ'' => fAnds [fIsF x1 (andP (pv φ') (pv ψ')), fIsF x3 (andP (pv φ'') (pv ψ'')), OfH (pv x0) (pv φ') (pv x2) (pv φ''), OfH (pv x0) (pv ψ') (pv x2) (pv ψ'')]) (fOr (fEx fun φ' => fEx fun ψ' => fEx fun φ'' => fEx fun ψ'' => fAnds [fIsF x1 (orP (pv φ') (pv ψ')), fIsF x3 (orP (pv φ'') (pv ψ'')), OfH (pv x0) (pv φ') (pv x2) (pv φ''), OfH (pv x0) (pv ψ') (pv x2) (pv ψ'')]) (fOr (fEx fun φ' => fEx fun ψ' => fEx fun φ'' => fEx fun ψ'' => fAnds [fIsF x1 (impP (pv φ') (pv ψ')), fIsF x3 (impP (pv φ'') (pv ψ'')), OfH (pv x0) (pv φ') (pv x2) (pv φ''), OfH (pv x0) (pv ψ') (pv x2) (pv ψ'')]) (fOr (fEx fun φ' => fEx fun φ'' => fAnds [fIsF x1 (exP (pv φ')), fIsF x3 (exP (pv φ'')), OfH (ps (pv x0)) (pv φ') (pv x2) (pv φ'')]) (fEx fun φ' => fEx fun φ'' => fAnds [fIsF x1 (allP (pv φ')), fIsF x3 (allP (pv φ'')), OfH (ps (pv x0)) (pv φ') (pv x2) (pv φ'')])))))))) 0 := by
+theorem inv_of : [] ⊢ₕ (∀ₕ x0 x1 x2 x3,
+    OpenFm (pv x0) (pv x1) (pv x2) (pv x3) →ₕ
+    (∃ₕ w₁' w₂' r₁' r₂',
+      fAnds [fIsF x1 (eqP (pv w₁') (pv w₂')), fIsF x3 (eqP (pv r₁') (pv r₂')),
+        OpenTm (pv x0) (pv w₁') (pv x2) (pv r₁'), OpenTm (pv x0) (pv w₂') (pv x2) (pv r₂')]) ∨ₕ
+    fAnds [fIsF x1 botP, fIsF x3 botP] ∨ₕ
+    (∃ₕ φ' ψ' φ'' ψ'',
+      fAnds [fIsF x1 (andP (pv φ') (pv ψ')), fIsF x3 (andP (pv φ'') (pv ψ'')),
+        OpenFm (pv x0) (pv φ') (pv x2) (pv φ''), OpenFm (pv x0) (pv ψ') (pv x2) (pv ψ'')]) ∨ₕ
+    (∃ₕ φ' ψ' φ'' ψ'',
+      fAnds [fIsF x1 (orP (pv φ') (pv ψ')), fIsF x3 (orP (pv φ'') (pv ψ'')),
+        OpenFm (pv x0) (pv φ') (pv x2) (pv φ''), OpenFm (pv x0) (pv ψ') (pv x2) (pv ψ'')]) ∨ₕ
+    (∃ₕ φ' ψ' φ'' ψ'',
+      fAnds [fIsF x1 (impP (pv φ') (pv ψ')), fIsF x3 (impP (pv φ'') (pv ψ'')),
+        OpenFm (pv x0) (pv φ') (pv x2) (pv φ''), OpenFm (pv x0) (pv ψ') (pv x2) (pv ψ'')]) ∨ₕ
+    (∃ₕ φ' φ'',
+      fAnds [fIsF x1 (exP (pv φ')), fIsF x3 (exP (pv φ'')),
+        OpenFm (ps (pv x0)) (pv φ') (pv x2) (pv φ'')]) ∨ₕ
+    ∃ₕ φ' φ'',
+      fAnds [fIsF x1 (allP (pv φ')), fIsF x3 (allP (pv φ'')),
+        OpenFm (ps (pv x0)) (pv φ') (pv x2) (pv φ'')]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -772,7 +886,13 @@ theorem inv_of : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fu
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_ct : [] ⊢ₕ (fAll fun x0 => fImp (CtH (pv x0)) (fOr (fEx fun a' => fIsF x0 (pvP (pv a'))) (fOr (fIsF x0 zP) (fOr (fEx fun w' => fAnds [fIsF x0 (sP (pv w')), CtH (pv w')]) (fOr (fEx fun w' => fEx fun u' => fAnds [fIsF x0 (aP (pv w') (pv u')), CtH (pv w'), CtH (pv u')]) (fEx fun w' => fEx fun u' => fAnds [fIsF x0 (mP (pv w') (pv u')), CtH (pv w'), CtH (pv u')])))))) 0 := by
+theorem inv_ct : [] ⊢ₕ (∀ₕ x0,
+    ClosedTm (pv x0) →ₕ
+    (∃ₕ a', fIsF x0 (pvP (pv a'))) ∨ₕ
+    fIsF x0 zP ∨ₕ
+    (∃ₕ w', fAnds [fIsF x0 (sP (pv w')), ClosedTm (pv w')]) ∨ₕ
+    (∃ₕ w' u', fAnds [fIsF x0 (aP (pv w') (pv u')), ClosedTm (pv w'), ClosedTm (pv u')]) ∨ₕ
+    ∃ₕ w' u', fAnds [fIsF x0 (mP (pv w') (pv u')), ClosedTm (pv w'), ClosedTm (pv u')]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -785,7 +905,9 @@ theorem inv_ct : [] ⊢ₕ (fAll fun x0 => fImp (CtH (pv x0)) (fOr (fEx fun a' =
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_oc : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fImp (OcH (pv x0) (pv x1) (pv x2)) (fAnds [OfH (pn 0) (pv x0) (pv x1) (pv x2), CtH (pv x1)])) 0 := by
+theorem inv_oc : [] ⊢ₕ (∀ₕ x0 x1 x2,
+    OpenClosed (pv x0) (pv x1) (pv x2) →ₕ
+    fAnds [OpenFm (pn 0) (pv x0) (pv x1) (pv x2), ClosedTm (pv x1)]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -798,7 +920,10 @@ theorem inv_oc : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fImp (O
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_io : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fun x3 => fAll fun x4 => fImp (IoH (pv x0) (pv x1) (pv x2) (pv x3) (pv x4)) (fAnds [OfH (pn 0) (pv x0) zP (pv x2), OfH (pn 0) (pv x0) (pvP (pv x1)) (pv x3), OfH (pn 0) (pv x0) (sP (pvP (pv x1))) (pv x4)])) 0 := by
+theorem inv_io : [] ⊢ₕ (∀ₕ x0 x1 x2 x3 x4,
+    OpenInd (pv x0) (pv x1) (pv x2) (pv x3) (pv x4) →ₕ
+    fAnds [OpenFm (pn 0) (pv x0) zP (pv x2), OpenFm (pn 0) (pv x0) (pvP (pv x1)) (pv x3),
+      OpenFm (pn 0) (pv x0) (sP (pvP (pv x1))) (pv x4)]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -811,7 +936,9 @@ theorem inv_io : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fu
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem inv_eo : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fAll fun x2 => fAll fun x3 => fAll fun x4 => fImp (EoH (pv x0) (pv x1) (pv x2) (pv x3) (pv x4)) (fAnds [OcH (pv x0) (pv x1) (pv x3), OcH (pv x0) (pv x2) (pv x4)])) 0 := by
+theorem inv_eo : [] ⊢ₕ (∀ₕ x0 x1 x2 x3 x4,
+    OpenEq (pv x0) (pv x1) (pv x2) (pv x3) (pv x4) →ₕ
+    fAnds [OpenClosed (pv x0) (pv x1) (pv x3), OpenClosed (pv x0) (pv x2) (pv x4)]) 0 := by
   pf_simp; ha_intros; ha_split
   ha_inv
   ha_split

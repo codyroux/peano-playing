@@ -27,3 +27,4 @@ import PeanoPlaying.PfSyntax
 import PeanoPlaying.PfRules
 import PeanoPlaying.Sigma1
 import PeanoPlaying.PfIntro
+import PeanoPlaying.PfMain

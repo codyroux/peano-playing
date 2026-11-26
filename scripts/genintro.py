@@ -12,7 +12,7 @@ import re
 from rules_spec import R
 
 NAMES = "otF ofF ctF pfF ocF ioF eoF bvC pvC zC sC aC mC eqC botC andC orC impC exC allC cnsC".split()
-FACTS = {"otF": "OtH", "ofF": "OfH", "ctF": "CtH", "pfF": "PfH", "ocF": "OcH", "ioF": "IoH", "eoF": "EoH"}
+FACTS = {"otF": "OpenTm", "ofF": "OpenFm", "ctF": "ClosedTm", "pfF": "Deriv", "ocF": "OpenClosed", "ioF": "OpenInd", "eoF": "OpenEq"}
 
 
 def tok(e):
@@ -65,7 +65,7 @@ def compound(t):
 
 
 SIMP = ("fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, "
-        "fIsF, fPremF, fNot, fDerP, OtH, OfH, CtH, PfH, OcH, IoH, EoH, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, "
+        "fIsF, fPremF, fNot, fDerP, OpenTm, OpenFm, ClosedTm, Deriv, OpenClosed, OpenInd, OpenEq, fLtH, bvP, pvP, zP, sP, aP, mP, eqP, "
         "botP, andP, orP, impP, exP, allP, cnsP, otP, ofP, ctP, pfP, ocP, ioP, eoP, pv, pn, ps, pp, lv, "
         "Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub")
 
@@ -91,6 +91,8 @@ open HA Rz Rz.DSL D PT
 
 namespace D
 @[simp] def fLtH (a b : T) : F := fun d => HA.Formula.lt (a d) (b d)
+/-- Internal `<`, displayed like the meta one. -/
+infix:50 " <ₕ " => fLtH
 end D
 
 '''
@@ -119,13 +121,20 @@ theorem mono_JustPf : HA.monoCheck 0 JustPf = true := by decide
 namespace D
 /-- Derivability in the proof tables. -/
 @[simp] def fDerP (f : T) : F := fun d => HA.Formula.der JustPf (f d)
-@[simp] def OtH (d t s r : PT) : F := buildF (otP d t s r) fDerP
-@[simp] def OfH (d φ s ψ : PT) : F := buildF (ofP d φ s ψ) fDerP
-@[simp] def CtH (t : PT) : F := buildF (ctP t) fDerP
-@[simp] def PfH (G φ : PT) : F := buildF (pfP G φ) fDerP
-@[simp] def OcH (φ t ψ : PT) : F := buildF (ocP φ t ψ) fDerP
-@[simp] def IoH (φ a φ₀ φa φs : PT) : F := buildF (ioP φ a φ₀ φa φs) fDerP
-@[simp] def EoH (φ t u φt φu : PT) : F := buildF (eoP φ t u φt φu) fDerP
+/-- `OpenTm d t s r`: opening bound index `d` of term code `t` with `s` gives `r`. -/
+@[simp] def OpenTm (d t s r : PT) : F := buildF (otP d t s r) fDerP
+/-- `OpenFm d φ s ψ`: opening bound index `d` of formula code `φ` with `s` gives `ψ`. -/
+@[simp] def OpenFm (d φ s ψ : PT) : F := buildF (ofP d φ s ψ) fDerP
+/-- `ClosedTm t`: term code `t` is closed (no bound indices; parameters allowed). -/
+@[simp] def ClosedTm (t : PT) : F := buildF (ctP t) fDerP
+/-- `Deriv G φ`: the sequent `G ⊢ φ` (context code `G`, formula code `φ`) is derivable. -/
+@[simp] def Deriv (G φ : PT) : F := buildF (pfP G φ) fDerP
+/-- `OpenClosed φ t ψ`: `t` is a closed term and opening index 0 of `φ` with `t` gives `ψ`. -/
+@[simp] def OpenClosed (φ t ψ : PT) : F := buildF (ocP φ t ψ) fDerP
+/-- `OpenInd φ a φ₀ φa φs`: the three openings of `φ` used by induction: at `0`, at parameter `a`, at `S a`. -/
+@[simp] def OpenInd (φ a φ₀ φa φs : PT) : F := buildF (ioP φ a φ₀ φa φs) fDerP
+/-- `OpenEq φ t u φt φu`: the closed openings of `φ` at `t` and at `u` (for equality substitution). -/
+@[simp] def OpenEq (φ t u φt φu : PT) : F := buildF (eoP φ t u φt φu) fDerP
 end D
 
 /-- Prove an `∃`/`∧`/`∨` goal from the context, trying disjuncts in turn. -/
@@ -302,5 +311,6 @@ theorem inv_{nm} : [] ⊢ₕ ({stmt}) 0 := by
 ''')
 
 out.append("end PC\n")
-open("../PeanoPlaying/PfIntro.lean", "w", encoding="utf-8").write("\n".join(out))
+from notate import notate
+open("../PeanoPlaying/PfIntro.lean", "w", encoding="utf-8").write(notate("\n".join(out)))
 print("ok")

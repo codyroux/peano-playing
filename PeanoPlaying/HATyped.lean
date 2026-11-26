@@ -126,10 +126,10 @@ macro "inv_tac" : tactic => `(tactic| (
 
 /-! ## Inversion -/
 
-theorem lk_inv : [] ⊢ₕ (fAll fun G => fAll fun k => fAll fun A => fImp (LkH (pv G) (pv k) (pv A))
-    (fOr (fEx fun B => fEx fun G' => fAnds [fIsF G (ps (pp (pv B) (pv G'))), fEq k tZ, fEq A B])
-      (fEx fun B => fEx fun G' => fEx fun k' =>
-        fAnds [fIsF G (ps (pp (pv B) (pv G'))), fEq k (tS k'), LkH (pv G') (pv k') (pv A)]))) 0 := by
+theorem lk_inv : [] ⊢ₕ (∀ₕ G k A,
+    LkH (pv G) (pv k) (pv A) →ₕ
+    (∃ₕ B G', fAnds [fIsF G (ps (pp (pv B) (pv G'))), k =ₕ tZ, A =ₕ B]) ∨ₕ
+    ∃ₕ B G' k', fAnds [fIsF G (ps (pp (pv B) (pv G'))), k =ₕ tS k', LkH (pv G') (pv k') (pv A)]) 0 := by
   dsl_simp
   apply HA.Proves.allI; apply HA.Proves.allI; apply HA.Proves.allI; apply HA.Proves.impI; ha_simp
   inv_tac
@@ -144,16 +144,15 @@ macro "intro_tac" : tactic => `(tactic| (
     unfold_rule
     ha_search)))
 
-theorem lk_intro0 : [] ⊢ₕ (fAll fun G => fAll fun B => fAll fun G' =>
-    fImp (fIsF G (ps (pp (pv B) (pv G')))) (LkH (pv G) (pn 0) (pv B))) 0 := by
+theorem lk_intro0 : [] ⊢ₕ (∀ₕ G B G',
+    fIsF G (ps (pp (pv B) (pv G'))) →ₕ LkH (pv G) (pn 0) (pv B)) 0 := by
   dsl_simp
   repeat (first | apply HA.Proves.allI | apply HA.Proves.impI)
   try ha_simp
   intro_tac
 
-theorem lk_intro1 : [] ⊢ₕ (fAll fun G => fAll fun B => fAll fun G' => fAll fun k => fAll fun A =>
-    fImp (fIsF G (ps (pp (pv B) (pv G')))) (fImp (LkH (pv G') (pv k) (pv A))
-      (LkH (pv G) (ps (pv k)) (pv A)))) 0 := by
+theorem lk_intro1 : [] ⊢ₕ (∀ₕ G B G' k A,
+    fIsF G (ps (pp (pv B) (pv G'))) →ₕ LkH (pv G') (pv k) (pv A) →ₕ LkH (pv G) (ps (pv k)) (pv A)) 0 := by
   dsl_simp
   repeat (first | apply HA.Proves.allI | apply HA.Proves.impI)
   try ha_simp
@@ -172,70 +171,68 @@ macro "intro_proof" : tactic => `(tactic| (dsl_simp; ha_intros; intro_tac))
 section TyInv
 open PT
 
-theorem ty_inv_var : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun m => fAll fun B =>
-    fImp (fIsF a (pp (pn 0) (pv m))) (fImp (TyH (pv G) (pv a) (pv B)) (LkH (pv G) (pv m) (pv B)))) 0 := by
+theorem ty_inv_var : [] ⊢ₕ (∀ₕ G a m B,
+    fIsF a (pp (pn 0) (pv m)) →ₕ TyH (pv G) (pv a) (pv B) →ₕ LkH (pv G) (pv m) (pv B)) 0 := by
   inv_proof
 
-theorem ty_inv_app : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a₁ => fAll fun a₂ => fAll fun B =>
-    fImp (fIsF a (pp (pn 1) (pp (pv a₁) (pv a₂)))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fEx fun A => fAnd (TyH (pv G) (pv a₁) (arrP (pv A) (pv B))) (TyH (pv G) (pv a₂) (pv A))))) 0 := by
+theorem ty_inv_app : [] ⊢ₕ (∀ₕ G a a₁ a₂ B,
+    fIsF a (pp (pn 1) (pp (pv a₁) (pv a₂))) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    ∃ₕ A, TyH (pv G) (pv a₁) (arrP (pv A) (pv B)) ∧ₕ TyH (pv G) (pv a₂) (pv A)) 0 := by
   inv_proof
 
-theorem ty_inv_lam : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun A₀ => fAll fun b => fAll fun B =>
-    fImp (fIsF a (pp (pn 2) (pp (pv A₀) (pv b)))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fEx fun B' => fAnds [fIsF B (arrP (pv A₀) (pv B')), TyH (ps (pp (pv A₀) (pv G))) (pv b) (pv B'),
-        OkH (pv A₀)]))) 0 := by
+theorem ty_inv_lam : [] ⊢ₕ (∀ₕ G a A₀ b B,
+    fIsF a (pp (pn 2) (pp (pv A₀) (pv b))) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    ∃ₕ B',
+      fAnds [fIsF B (arrP (pv A₀) (pv B')), TyH (ps (pp (pv A₀) (pv G))) (pv b) (pv B'), OkH (pv A₀)]) 0 := by
   inv_proof
 
-theorem ty_inv_zero : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun r => fAll fun B =>
-    fImp (fIsF a (pp (pn 3) (pv r))) (fImp (TyH (pv G) (pv a) (pv B)) (fAnd (fEq r tZ) (fEq B tZ)))) 0 := by
+theorem ty_inv_zero : [] ⊢ₕ (∀ₕ G a r B,
+    fIsF a (pp (pn 3) (pv r)) →ₕ TyH (pv G) (pv a) (pv B) →ₕ r =ₕ tZ ∧ₕ B =ₕ tZ) 0 := by
   inv_proof
 
-theorem ty_inv_succ : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' => fAll fun B =>
-    fImp (fIsF a (pp (pn 4) (pv a'))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fAnd (fEq B tZ) (TyH (pv G) (pv a') (pn 0))))) 0 := by
+theorem ty_inv_succ : [] ⊢ₕ (∀ₕ G a a' B,
+    fIsF a (pp (pn 4) (pv a')) →ₕ TyH (pv G) (pv a) (pv B) →ₕ B =ₕ tZ ∧ₕ TyH (pv G) (pv a') (pn 0)) 0 := by
   inv_proof
 
-theorem ty_inv_rect : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun z => fAll fun f => fAll fun n =>
-    fAll fun B => fImp (fIsF a (rectP (pv z) (pv f) (pv n))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fAnds [TyH (pv G) (pv z) (pv B), TyH (pv G) (pv f) (arrP (pn 0) (arrP (pv B) (pv B))),
-        TyH (pv G) (pv n) (pn 0)]))) 0 := by
+theorem ty_inv_rect : [] ⊢ₕ (∀ₕ G a z f n B,
+    fIsF a (rectP (pv z) (pv f) (pv n)) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    fAnds [TyH (pv G) (pv z) (pv B), TyH (pv G) (pv f) (arrP (pn 0) (arrP (pv B) (pv B))),
+      TyH (pv G) (pv n) (pn 0)]) 0 := by
   inv_proof
 
-theorem ty_inv_pair : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a₁ => fAll fun a₂ => fAll fun B =>
-    fImp (fIsF a (pp (pn 6) (pp (pv a₁) (pv a₂)))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fEx fun A₁ => fEx fun A₂ => fAnds [fIsF B (prodP (pv A₁) (pv A₂)), TyH (pv G) (pv a₁) (pv A₁),
-        TyH (pv G) (pv a₂) (pv A₂)]))) 0 := by
+theorem ty_inv_pair : [] ⊢ₕ (∀ₕ G a a₁ a₂ B,
+    fIsF a (pp (pn 6) (pp (pv a₁) (pv a₂))) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    ∃ₕ A₁ A₂,
+      fAnds [fIsF B (prodP (pv A₁) (pv A₂)), TyH (pv G) (pv a₁) (pv A₁), TyH (pv G) (pv a₂) (pv A₂)]) 0 := by
   inv_proof
 
-theorem ty_inv_fst : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' => fAll fun B =>
-    fImp (fIsF a (pp (pn 7) (pv a'))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fEx fun B₂ => TyH (pv G) (pv a') (prodP (pv B) (pv B₂))))) 0 := by
+theorem ty_inv_fst : [] ⊢ₕ (∀ₕ G a a' B,
+    fIsF a (pp (pn 7) (pv a')) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    ∃ₕ B₂, TyH (pv G) (pv a') (prodP (pv B) (pv B₂))) 0 := by
   inv_proof
 
-theorem ty_inv_snd : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' => fAll fun B =>
-    fImp (fIsF a (pp (pn 8) (pv a'))) (fImp (TyH (pv G) (pv a) (pv B))
-      (fEx fun B₁ => TyH (pv G) (pv a') (prodP (pv B₁) (pv B))))) 0 := by
+theorem ty_inv_snd : [] ⊢ₕ (∀ₕ G a a' B,
+    fIsF a (pp (pn 8) (pv a')) →ₕ TyH (pv G) (pv a) (pv B) →ₕ
+    ∃ₕ B₁, TyH (pv G) (pv a') (prodP (pv B₁) (pv B))) 0 := by
   inv_proof
 
-theorem ty_inv_big : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun h => fAll fun r => fAll fun B =>
-    fImp (fIsF a (pp (ps9 (pv h)) (pv r))) (fNot (TyH (pv G) (pv a) (pv B)))) 0 := by
+theorem ty_inv_big : [] ⊢ₕ (∀ₕ G a h r B,
+    fIsF a (pp (ps9 (pv h)) (pv r)) →ₕ fNot (TyH (pv G) (pv a) (pv B))) 0 := by
   simp only [ps9]; inv_proof
 
-theorem ok_inv_0 : [] ⊢ₕ (fAll fun A => fAll fun r =>
-    fImp (fIsF A (pp (pn 0) (pv r))) (fImp (OkH (pv A)) (fEq A tZ))) 0 := by
+theorem ok_inv_0 : [] ⊢ₕ (∀ₕ A r, fIsF A (pp (pn 0) (pv r)) →ₕ OkH (pv A) →ₕ A =ₕ tZ) 0 := by
   inv_proof
 
-theorem ok_inv_1 : [] ⊢ₕ (fAll fun A => fAll fun X => fAll fun Y =>
-    fImp (fIsF A (arrP (pv X) (pv Y))) (fImp (OkH (pv A)) (fAnd (OkH (pv X)) (OkH (pv Y))))) 0 := by
+theorem ok_inv_1 : [] ⊢ₕ (∀ₕ A X Y,
+    fIsF A (arrP (pv X) (pv Y)) →ₕ OkH (pv A) →ₕ OkH (pv X) ∧ₕ OkH (pv Y)) 0 := by
   inv_proof
 
-theorem ok_inv_2 : [] ⊢ₕ (fAll fun A => fAll fun X => fAll fun Y =>
-    fImp (fIsF A (prodP (pv X) (pv Y))) (fImp (OkH (pv A)) (fAnd (OkH (pv X)) (OkH (pv Y))))) 0 := by
+theorem ok_inv_2 : [] ⊢ₕ (∀ₕ A X Y,
+    fIsF A (prodP (pv X) (pv Y)) →ₕ OkH (pv A) →ₕ OkH (pv X) ∧ₕ OkH (pv Y)) 0 := by
   inv_proof
 
-theorem ok_inv_big : [] ⊢ₕ (fAll fun A => fAll fun h => fAll fun r =>
-    fImp (fIsF A (pp (ps (ps (ps (pv h)))) (pv r))) (fNot (OkH (pv A)))) 0 := by
+theorem ok_inv_big : [] ⊢ₕ (∀ₕ A h r,
+    fIsF A (pp (ps (ps (ps (pv h)))) (pv r)) →ₕ fNot (OkH (pv A))) 0 := by
   inv_proof
 
 end TyInv
@@ -243,60 +240,58 @@ end TyInv
 section TyIntro
 open PT
 
-theorem ty_intro_var : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun m => fAll fun B =>
-    fImp (fIsF a (pp (pn 0) (pv m))) (fImp (LkH (pv G) (pv m) (pv B)) (TyH (pv G) (pv a) (pv B)))) 0 := by
+theorem ty_intro_var : [] ⊢ₕ (∀ₕ G a m B,
+    fIsF a (pp (pn 0) (pv m)) →ₕ LkH (pv G) (pv m) (pv B) →ₕ TyH (pv G) (pv a) (pv B)) 0 := by
   intro_proof
 
-theorem ty_intro_app : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a₁ => fAll fun a₂ => fAll fun A =>
-    fAll fun B => fImp (fIsF a (pp (pn 1) (pp (pv a₁) (pv a₂))))
-      (fImp (TyH (pv G) (pv a₁) (arrP (pv A) (pv B))) (fImp (TyH (pv G) (pv a₂) (pv A))
-        (TyH (pv G) (pv a) (pv B))))) 0 := by
+theorem ty_intro_app : [] ⊢ₕ (∀ₕ G a a₁ a₂ A B,
+    fIsF a (pp (pn 1) (pp (pv a₁) (pv a₂))) →ₕ TyH (pv G) (pv a₁) (arrP (pv A) (pv B)) →ₕ
+    TyH (pv G) (pv a₂) (pv A) →ₕ TyH (pv G) (pv a) (pv B)) 0 := by
   intro_proof
 
-theorem ty_intro_lam : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun A₀ => fAll fun b => fAll fun B =>
-    fImp (fIsF a (pp (pn 2) (pp (pv A₀) (pv b)))) (fImp (TyH (ps (pp (pv A₀) (pv G))) (pv b) (pv B))
-      (fImp (OkH (pv A₀)) (TyH (pv G) (pv a) (arrP (pv A₀) (pv B)))))) 0 := by
+theorem ty_intro_lam : [] ⊢ₕ (∀ₕ G a A₀ b B,
+    fIsF a (pp (pn 2) (pp (pv A₀) (pv b))) →ₕ TyH (ps (pp (pv A₀) (pv G))) (pv b) (pv B) →ₕ
+    OkH (pv A₀) →ₕ TyH (pv G) (pv a) (arrP (pv A₀) (pv B))) 0 := by
   intro_proof
 
-theorem ty_intro_zero : [] ⊢ₕ (fAll fun G => fAll fun a =>
-    fImp (fIsF a (pp (pn 3) (pn 0))) (TyH (pv G) (pv a) (pn 0))) 0 := by
+theorem ty_intro_zero : [] ⊢ₕ (∀ₕ G a,
+    fIsF a (pp (pn 3) (pn 0)) →ₕ TyH (pv G) (pv a) (pn 0)) 0 := by
   intro_proof
 
-theorem ty_intro_succ : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' =>
-    fImp (fIsF a (pp (pn 4) (pv a'))) (fImp (TyH (pv G) (pv a') (pn 0)) (TyH (pv G) (pv a) (pn 0)))) 0 := by
+theorem ty_intro_succ : [] ⊢ₕ (∀ₕ G a a',
+    fIsF a (pp (pn 4) (pv a')) →ₕ TyH (pv G) (pv a') (pn 0) →ₕ TyH (pv G) (pv a) (pn 0)) 0 := by
   intro_proof
 
-theorem ty_intro_rect : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun z => fAll fun f => fAll fun n =>
-    fAll fun A => fImp (fIsF a (rectP (pv z) (pv f) (pv n))) (fImp (TyH (pv G) (pv z) (pv A))
-      (fImp (TyH (pv G) (pv f) (arrP (pn 0) (arrP (pv A) (pv A)))) (fImp (TyH (pv G) (pv n) (pn 0))
-        (TyH (pv G) (pv a) (pv A)))))) 0 := by
+theorem ty_intro_rect : [] ⊢ₕ (∀ₕ G a z f n A,
+    fIsF a (rectP (pv z) (pv f) (pv n)) →ₕ TyH (pv G) (pv z) (pv A) →ₕ
+    TyH (pv G) (pv f) (arrP (pn 0) (arrP (pv A) (pv A))) →ₕ TyH (pv G) (pv n) (pn 0) →ₕ
+    TyH (pv G) (pv a) (pv A)) 0 := by
   intro_proof
 
-theorem ty_intro_pair : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a₁ => fAll fun a₂ => fAll fun A₁ =>
-    fAll fun A₂ => fImp (fIsF a (pp (pn 6) (pp (pv a₁) (pv a₂))))
-      (fImp (TyH (pv G) (pv a₁) (pv A₁)) (fImp (TyH (pv G) (pv a₂) (pv A₂))
-        (TyH (pv G) (pv a) (prodP (pv A₁) (pv A₂)))))) 0 := by
+theorem ty_intro_pair : [] ⊢ₕ (∀ₕ G a a₁ a₂ A₁ A₂,
+    fIsF a (pp (pn 6) (pp (pv a₁) (pv a₂))) →ₕ TyH (pv G) (pv a₁) (pv A₁) →ₕ
+    TyH (pv G) (pv a₂) (pv A₂) →ₕ TyH (pv G) (pv a) (prodP (pv A₁) (pv A₂))) 0 := by
   intro_proof
 
-theorem ty_intro_fst : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' => fAll fun A => fAll fun B =>
-    fImp (fIsF a (pp (pn 7) (pv a'))) (fImp (TyH (pv G) (pv a') (prodP (pv A) (pv B)))
-      (TyH (pv G) (pv a) (pv A)))) 0 := by
+theorem ty_intro_fst : [] ⊢ₕ (∀ₕ G a a' A B,
+    fIsF a (pp (pn 7) (pv a')) →ₕ TyH (pv G) (pv a') (prodP (pv A) (pv B)) →ₕ
+    TyH (pv G) (pv a) (pv A)) 0 := by
   intro_proof
 
-theorem ty_intro_snd : [] ⊢ₕ (fAll fun G => fAll fun a => fAll fun a' => fAll fun A => fAll fun B =>
-    fImp (fIsF a (pp (pn 8) (pv a'))) (fImp (TyH (pv G) (pv a') (prodP (pv A) (pv B)))
-      (TyH (pv G) (pv a) (pv B)))) 0 := by
+theorem ty_intro_snd : [] ⊢ₕ (∀ₕ G a a' A B,
+    fIsF a (pp (pn 8) (pv a')) →ₕ TyH (pv G) (pv a') (prodP (pv A) (pv B)) →ₕ
+    TyH (pv G) (pv a) (pv B)) 0 := by
   intro_proof
 
 theorem ok_intro_0 : [] ⊢ₕ OkH (pn 0) 0 := by
   intro_proof
 
-theorem ok_intro_1 : [] ⊢ₕ (fAll fun A => fAll fun X => fAll fun Y =>
-    fImp (fIsF A (arrP (pv X) (pv Y))) (fImp (OkH (pv X)) (fImp (OkH (pv Y)) (OkH (pv A))))) 0 := by
+theorem ok_intro_1 : [] ⊢ₕ (∀ₕ A X Y,
+    fIsF A (arrP (pv X) (pv Y)) →ₕ OkH (pv X) →ₕ OkH (pv Y) →ₕ OkH (pv A)) 0 := by
   intro_proof
 
-theorem ok_intro_2 : [] ⊢ₕ (fAll fun A => fAll fun X => fAll fun Y =>
-    fImp (fIsF A (prodP (pv X) (pv Y))) (fImp (OkH (pv X)) (fImp (OkH (pv Y)) (OkH (pv A))))) 0 := by
+theorem ok_intro_2 : [] ⊢ₕ (∀ₕ A X Y,
+    fIsF A (prodP (pv X) (pv Y)) →ₕ OkH (pv X) →ₕ OkH (pv Y) →ₕ OkH (pv A)) 0 := by
   intro_proof
 
 end TyIntro

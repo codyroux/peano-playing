@@ -69,6 +69,33 @@ def lv (l : Nat) : T := fun d => .var (d - l - 1)
 @[simp] def fImp (p q : F) : F := fun d => .imp (p d) (q d)
 @[simp] def fEq (a b : T) : F := fun d => .eq (a d) (b d)
 @[simp] def fBot : F := fun _ => .bot
+
+/-! Internal (object-level) connectives, written like their meta counterparts with a
+subscript `ₕ`: `∀ₕ x y, φ`, `∃ₕ x, φ`, `φ →ₕ ψ`, `φ ∧ₕ ψ`, `φ ∨ₕ ψ`, `a =ₕ b`, `⊥ₕ`.
+Pure notation: it elaborates to exactly the `fAll`/`fImp`/… terms. -/
+
+scoped syntax:lead "∀ₕ " ident+ ", " term : term
+scoped syntax:lead "∃ₕ " ident+ ", " term : term
+scoped macro_rules
+  | `(∀ₕ $x:ident, $b) => `(fAll fun $x => $b)
+  | `(∀ₕ $x:ident $xs:ident*, $b) => `(fAll fun $x => ∀ₕ $xs*, $b)
+  | `(∃ₕ $x:ident, $b) => `(fEx fun $x => $b)
+  | `(∃ₕ $x:ident $xs:ident*, $b) => `(fEx fun $x => ∃ₕ $xs*, $b)
+scoped infixr:25 " →ₕ " => fImp
+scoped infixr:30 " ∨ₕ " => fOr
+scoped infixr:35 " ∧ₕ " => fAnd
+scoped infix:50 " =ₕ " => fEq
+scoped notation "⊥ₕ" => fBot
+
+@[scoped app_unexpander fAll] def unexpandFAll : Lean.PrettyPrinter.Unexpander
+  | `($_ fun $x:ident => ∀ₕ $xs*, $b) => `(∀ₕ $x $xs*, $b)
+  | `($_ fun $x:ident => $b) => `(∀ₕ $x, $b)
+  | _ => throw ()
+
+@[scoped app_unexpander fEx] def unexpandFEx : Lean.PrettyPrinter.Unexpander
+  | `($_ fun $x:ident => ∃ₕ $xs*, $b) => `(∃ₕ $x $xs*, $b)
+  | `($_ fun $x:ident => $b) => `(∃ₕ $x, $b)
+  | _ => throw ()
 @[simp] def tAdd (a b : T) : T := fun d => .add (a d) (b d)
 @[simp] def tMul (a b : T) : T := fun d => .mul (a d) (b d)
 @[simp] def tS (a : T) : T := fun d => .succ (a d)

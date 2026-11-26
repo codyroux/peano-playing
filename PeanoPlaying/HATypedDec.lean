@@ -42,7 +42,7 @@ macro "ha_have " t:term : tactic => `(tactic| (
 
 macro "hs" : tactic => `(tactic| try ha_simp)
 
-theorem lk_dec : [] ⊢ₕ (fAll fun k => fAll fun G => LkU G k) 0 := by
+theorem lk_dec : [] ⊢ₕ (∀ₕ k G, LkU G k) 0 := by
   dsl_simp'
   apply Proves.ind
   · hs
@@ -97,18 +97,15 @@ theorem lk_dec : [] ⊢ₕ (fAll fun k => fAll fun G => LkU G k) 0 := by
 
 /-! ## Bounds on components -/
 
-theorem lt_inner : [] ⊢ₕ (fAll fun t => fAll fun p => fAll fun c => fAll fun x => fAll fun y =>
-    fImp (fPF (tS t) p c) (fImp (fPF x y p) (fAnd (fLtF x c) (fLtF y c)))) 0 := by
+theorem lt_inner : [] ⊢ₕ (∀ₕ t p c x y, fPF (tS t) p c →ₕ fPF x y p →ₕ fLtF x c ∧ₕ fLtF y c) 0 := by
   dsl_simp'; ha_intros
   exact .andI (Proves.pair_lt_inner (#h 1) (#h 0)).1 (Proves.pair_lt_inner (#h 1) (#h 0)).2
 
-theorem lt_snd : [] ⊢ₕ (fAll fun t => fAll fun p => fAll fun c =>
-    fImp (fPF (tS t) p c) (fLtF p c)) 0 := by
+theorem lt_snd : [] ⊢ₕ (∀ₕ t p c, fPF (tS t) p c →ₕ fLtF p c) 0 := by
   dsl_simp'; ha_intros
   exact Proves.pair_lt_snd (#h 0)
 
-theorem lt_comp : [] ⊢ₕ (fAll fun x => fAll fun y => fAll fun q => fAll fun c =>
-    fImp (fPF x y q) (fImp (fLtF q c) (fAnd (fLtF x c) (fLtF y c)))) 0 := by
+theorem lt_comp : [] ⊢ₕ (∀ₕ x y q c, fPF x y q →ₕ fLtF q c →ₕ fLtF x c ∧ₕ fLtF y c) 0 := by
   dsl_simp'; ha_intros
   refine Proves.cut (Proves.pair_le (#h 1)) ?_
   unfold Formula.lt
@@ -117,14 +114,12 @@ theorem lt_comp : [] ⊢ₕ (fAll fun x => fAll fun y => fAll fun q => fAll fun 
   exact .andI (Proves.exI (t := add (add (var 1) (var 0)) (var 4)) (by ha_simp; ha_ring))
     (Proves.exI (t := add (add (var 1) (var 0)) (var 5)) (by ha_simp; ha_ring))
 
-theorem lt_inner₂ : [] ⊢ₕ (fAll fun t => fAll fun p => fAll fun c => fAll fun x => fAll fun y =>
-    fImp (fPF (tS t) p c) (fImp (fPF x y p) (fLtF y c))) 0 := by
+theorem lt_inner₂ : [] ⊢ₕ (∀ₕ t p c x y, fPF (tS t) p c →ₕ fPF x y p →ₕ fLtF y c) 0 := by
   dsl_simp'; ha_intros
   exact (Proves.pair_lt_inner (#h 1) (#h 0)).2
 
-theorem lt_rect : [] ⊢ₕ (fAll fun t => fAll fun p => fAll fun c => fAll fun z => fAll fun q =>
-    fAll fun f => fAll fun n => fImp (fPF (tS t) p c) (fImp (fPF z q p) (fImp (fPF f n q)
-      (fAnds [fLtF z c, fLtF f c, fLtF n c])))) 0 := by
+theorem lt_rect : [] ⊢ₕ (∀ₕ t p c z q f n,
+    fPF (tS t) p c →ₕ fPF z q p →ₕ fPF f n q →ₕ fAnds [fLtF z c, fLtF f c, fLtF n c]) 0 := by
   dsl_simp'; ha_intros
   refine Proves.andI (Proves.pair_lt_inner (#h 2) (#h 1)).1 ?_
   refine Proves.cut (Proves.pair_lt_inner (#h 2) (#h 1)).2 ?_
@@ -143,7 +138,7 @@ macro "decide_by " i:term " , " v:term : tactic => `(tactic| first
   | (apply HA.Proves.orI₁; (first | ha_apply $i | ha_have $i); ha_split; ha_auto; done)
   | (apply HA.Proves.orI₂; ha_intros; ha_split; ha_apply $v; ha_split; ha_chain; done))
 
-theorem ok_dec : [] ⊢ₕ (fAll fun A => OkD A) 0 := by
+theorem ok_dec : [] ⊢ₕ (∀ₕ A, OkD A) 0 := by
   dsl_simp'
   apply Proves.strongInd
   apply Proves.allI; apply Proves.impI; simp only [Formula.prior]; hs
@@ -336,8 +331,8 @@ theorem case_rect : [] ⊢ₕ caseStmt 5 := by
     · decide_ty ty_intro_rect, ty_inv_rect
   all_goals decide_ty ty_intro_rect, ty_inv_rect
 
-theorem case_big : [] ⊢ₕ (fAll fun a => fAll fun G => fAll fun g => fAll fun r => fAll fun h =>
-    fImp (fPF g r a) (fImp (fEq g (tS (tS (tS (tS (tS (tS (tS (tS (tS h)))))))))) (TyU G a))) 0 := by
+theorem case_big : [] ⊢ₕ (∀ₕ a G g r h,
+    fPF g r a →ₕ g =ₕ tS (tS (tS (tS (tS (tS (tS (tS (tS h)))))))) →ₕ TyU G a) 0 := by
   dsl_simp'; ha_intros; ha_split
   apply Proves.orI₂; ha_intros; ha_split
   ha_apply ty_inv_big; ha_split
@@ -349,7 +344,7 @@ macro "use_case " t:term " at " "[" ws:term,* "]" : tactic => `(tactic| (
   ha_cc))
 
 set_option maxHeartbeats 0 in
-theorem ty_dec : [] ⊢ₕ (fAll fun a => fAll fun G => TyU G a) 0 := by
+theorem ty_dec : [] ⊢ₕ (∀ₕ a G, TyU G a) 0 := by
   dsl_simp'
   apply Proves.strongInd
   apply Proves.allI; apply Proves.impI; simp only [Formula.prior]; hs

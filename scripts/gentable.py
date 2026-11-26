@@ -58,6 +58,9 @@ class Gen:
         self.codes = set(spec.get("codes", BASE_CODES))
         self.facts = spec["facts"]  # name: (vars, tag)
         self.names = self.codes | set(self.facts)
+        for (n, vs, *_) in spec["rules"]:
+            bad = set(vs.split()) & {"s", "t", "i", "x", "E"}
+            assert not bad, f"rule {n}: variables {bad} clash with the table parameters"
 
     def P(self, name):  # pattern builder name
         return name[:-1] + "P"
@@ -87,7 +90,8 @@ class Gen:
         return t[0] != "SUCC"
 
     def H(self, fact):
-        return fact[:-1].capitalize() + "H"
+        """Name of the internal predicate for `fact` (spec `hnames`, else `<Fact>H`)."""
+        return self.s.get("hnames", {}).get(fact, fact[:-1].capitalize() + "H")
 
     def gen(self):
         s = self.s
@@ -170,6 +174,8 @@ namespace D
 ''')
         for f, (vs, tag) in self.facts.items():
             args = vs.split()
+            if f in self.s.get("hdocs", {}):
+                o.append(f"/-- {self.s['hdocs'][f]} -/")
             o.append(f"@[simp] def {self.H(f)} ({' '.join(args)} : PT) : F := buildF ({self.P(f)} {' '.join(args)}) fDer{Pn}")
         o.append("end D\n")
         o.append(f'''macro "{p}_simp" : tactic => `(tactic| simp only [{simp}])

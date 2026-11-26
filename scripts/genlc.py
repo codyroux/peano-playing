@@ -22,6 +22,9 @@ R = [
 ]
 
 spec = {
+    "hnames": {"lctF": "LocClosedTm", "lcfF": "LocClosedFm"},
+    "hdocs": {"lctF": "`LocClosedTm k t`: term code `t` is locally closed at level `k` (bound indices `< k`).",
+              "lcfF": "`LocClosedFm k φ`: formula code `φ` is locally closed at level `k`, counting binders."},
     "prefix": "lc", "Prefix": "LC",
     "codes": ["bvC", "pvC", "zC", "sC", "aC", "mC", "eqC", "botC", "andC", "orC", "impC", "exC", "allC"],
     "facts": {"lctF": ("k t", 0), "lcfF": ("k φ", 1)},
@@ -46,5 +49,6 @@ open HA Rz Rz.DSL D PT
 '''
 
 g = Gen(spec)
-open("../PeanoPlaying/PfLC.lean", "w", encoding="utf-8").write(HEAD + g.gen() + "\nend PC\n")
+from notate import notate
+open("../PeanoPlaying/PfLC.lean", "w", encoding="utf-8").write(notate(HEAD + g.gen() + "\nend PC\n"))
 print("ok")

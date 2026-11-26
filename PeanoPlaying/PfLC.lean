@@ -205,11 +205,13 @@ theorem mono_JustLC : HA.monoCheck 0 JustLC = true := by decide
 namespace D
 @[simp] def fDerLC (f : T) : F := fun d => HA.Formula.der JustLC (f d)
 
-@[simp] def LctH (k t : PT) : F := buildF (lctP k t) fDerLC
-@[simp] def LcfH (k φ : PT) : F := buildF (lcfP k φ) fDerLC
+/-- `LocClosedTm k t`: term code `t` is locally closed at level `k` (bound indices `< k`). -/
+@[simp] def LocClosedTm (k t : PT) : F := buildF (lctP k t) fDerLC
+/-- `LocClosedFm k φ`: formula code `φ` is locally closed at level `k`, counting binders. -/
+@[simp] def LocClosedFm (k φ : PT) : F := buildF (lcfP k φ) fDerLC
 end D
 
-macro "lc_simp" : tactic => `(tactic| simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fLtH, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub, aP, allP, andP, botP, bvP, eqP, exP, impP, mP, orP, pvP, sP, zP, lctP, lcfP, LctH, LcfH, fDerLC])
+macro "lc_simp" : tactic => `(tactic| simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fLtH, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub, aP, allP, andP, botP, bvP, eqP, exP, impP, mP, orP, pvP, sP, zP, lctP, lcfP, LocClosedTm, LocClosedFm, fDerLC])
 
 macro "lc_rule" : tactic => `(tactic| (
   simp only [rule_JustLC, JustLCF, lcRulesF, fOrs, fOr]
@@ -217,13 +219,14 @@ macro "lc_rule" : tactic => `(tactic| (
   try simp only [HA.ruleσ]))
 
 macro "lc_body" : tactic => `(tactic| (
-  simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fLtH, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub, aP, allP, andP, botP, bvP, eqP, exP, impP, mP, orP, pvP, sP, zP, lctP, lcfP, LctH, LcfH, fDerLC]
+  simp only [fEx, fAll, fAnd, fOr, fImp, fEq, fBot, tAdd, tMul, tS, tZ, tN, fAnds, fPF, fEF, letPF, buildF, fIsF, fPremF, fNot, fLtH, pv, pn, ps, pp, lv, Nat.reduceSub, Nat.reduceAdd, Nat.sub_zero, Nat.zero_sub, aP, allP, andP, botP, bvP, eqP, exP, impP, mP, orP, pvP, sP, zP, lctP, lcfP, LocClosedTm, LocClosedFm, fDerLC]
   try ha_simp
   try simp only [HA.ruleσ]
   try ha_simp))
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcBv : [] ⊢ₕ (fAll fun k => fAll fun j => fAll fun c0 => fImp (fIsF c0 (bvP (pv j))) (fImp (fLtH j k) (LctH (pv k) (pv c0)))) 0 := by
+theorem ILC_lcBv : [] ⊢ₕ (∀ₕ k j c0,
+    fIsF c0 (bvP (pv j)) →ₕ j <ₕ k →ₕ LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -234,7 +237,7 @@ theorem ILC_lcBv : [] ⊢ₕ (fAll fun k => fAll fun j => fAll fun c0 => fImp (f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcPv : [] ⊢ₕ (fAll fun k => fAll fun a => fAll fun c0 => fImp (fIsF c0 (pvP (pv a))) (LctH (pv k) (pv c0))) 0 := by
+theorem ILC_lcPv : [] ⊢ₕ (∀ₕ k a c0, fIsF c0 (pvP (pv a)) →ₕ LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -246,7 +249,7 @@ theorem ILC_lcPv : [] ⊢ₕ (fAll fun k => fAll fun a => fAll fun c0 => fImp (f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcZ : [] ⊢ₕ (fAll fun k => fAll fun c0 => fImp (fIsF c0 zP) (LctH (pv k) (pv c0))) 0 := by
+theorem ILC_lcZ : [] ⊢ₕ (∀ₕ k c0, fIsF c0 zP →ₕ LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -258,7 +261,8 @@ theorem ILC_lcZ : [] ⊢ₕ (fAll fun k => fAll fun c0 => fImp (fIsF c0 zP) (Lct
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcS : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun c0 => fImp (fIsF c0 (sP (pv w))) (fImp (LctH (pv k) (pv w)) (LctH (pv k) (pv c0)))) 0 := by
+theorem ILC_lcS : [] ⊢ₕ (∀ₕ k w c0,
+    fIsF c0 (sP (pv w)) →ₕ LocClosedTm (pv k) (pv w) →ₕ LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -270,7 +274,9 @@ theorem ILC_lcS : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun c0 => fImp (fI
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcA : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (aP (pv w) (pv u))) (fImp (LctH (pv k) (pv w)) (fImp (LctH (pv k) (pv u)) (LctH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcA : [] ⊢ₕ (∀ₕ k w u c0,
+    fIsF c0 (aP (pv w) (pv u)) →ₕ LocClosedTm (pv k) (pv w) →ₕ LocClosedTm (pv k) (pv u) →ₕ
+    LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -282,7 +288,9 @@ theorem ILC_lcA : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcM : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (mP (pv w) (pv u))) (fImp (LctH (pv k) (pv w)) (fImp (LctH (pv k) (pv u)) (LctH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcM : [] ⊢ₕ (∀ₕ k w u c0,
+    fIsF c0 (mP (pv w) (pv u)) →ₕ LocClosedTm (pv k) (pv w) →ₕ LocClosedTm (pv k) (pv u) →ₕ
+    LocClosedTm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -294,7 +302,9 @@ theorem ILC_lcM : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcEq : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun c0 => fImp (fIsF c0 (eqP (pv w) (pv u))) (fImp (LctH (pv k) (pv w)) (fImp (LctH (pv k) (pv u)) (LcfH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcEq : [] ⊢ₕ (∀ₕ k w u c0,
+    fIsF c0 (eqP (pv w) (pv u)) →ₕ LocClosedTm (pv k) (pv w) →ₕ LocClosedTm (pv k) (pv u) →ₕ
+    LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -306,7 +316,7 @@ theorem ILC_lcEq : [] ⊢ₕ (fAll fun k => fAll fun w => fAll fun u => fAll fun
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcBot : [] ⊢ₕ (fAll fun k => fAll fun c0 => fImp (fIsF c0 botP) (LcfH (pv k) (pv c0))) 0 := by
+theorem ILC_lcBot : [] ⊢ₕ (∀ₕ k c0, fIsF c0 botP →ₕ LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -318,7 +328,9 @@ theorem ILC_lcBot : [] ⊢ₕ (fAll fun k => fAll fun c0 => fImp (fIsF c0 botP) 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcAnd : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (andP (pv φ) (pv ψ))) (fImp (LcfH (pv k) (pv φ)) (fImp (LcfH (pv k) (pv ψ)) (LcfH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcAnd : [] ⊢ₕ (∀ₕ k φ ψ c0,
+    fIsF c0 (andP (pv φ) (pv ψ)) →ₕ LocClosedFm (pv k) (pv φ) →ₕ LocClosedFm (pv k) (pv ψ) →ₕ
+    LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -330,7 +342,9 @@ theorem ILC_lcAnd : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcOr : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (orP (pv φ) (pv ψ))) (fImp (LcfH (pv k) (pv φ)) (fImp (LcfH (pv k) (pv ψ)) (LcfH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcOr : [] ⊢ₕ (∀ₕ k φ ψ c0,
+    fIsF c0 (orP (pv φ) (pv ψ)) →ₕ LocClosedFm (pv k) (pv φ) →ₕ LocClosedFm (pv k) (pv ψ) →ₕ
+    LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -342,7 +356,9 @@ theorem ILC_lcOr : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll f
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcImp : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll fun c0 => fImp (fIsF c0 (impP (pv φ) (pv ψ))) (fImp (LcfH (pv k) (pv φ)) (fImp (LcfH (pv k) (pv ψ)) (LcfH (pv k) (pv c0))))) 0 := by
+theorem ILC_lcImp : [] ⊢ₕ (∀ₕ k φ ψ c0,
+    fIsF c0 (impP (pv φ) (pv ψ)) →ₕ LocClosedFm (pv k) (pv φ) →ₕ LocClosedFm (pv k) (pv ψ) →ₕ
+    LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -354,7 +370,8 @@ theorem ILC_lcImp : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun ψ => fAll 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcEx : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun c0 => fImp (fIsF c0 (exP (pv φ))) (fImp (LcfH (ps (pv k)) (pv φ)) (LcfH (pv k) (pv c0)))) 0 := by
+theorem ILC_lcEx : [] ⊢ₕ (∀ₕ k φ c0,
+    fIsF c0 (exP (pv φ)) →ₕ LocClosedFm (ps (pv k)) (pv φ) →ₕ LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -366,7 +383,8 @@ theorem ILC_lcEx : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun c0 => fImp (
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem ILC_lcAll : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun c0 => fImp (fIsF c0 (allP (pv φ))) (fImp (LcfH (ps (pv k)) (pv φ)) (LcfH (pv k) (pv c0)))) 0 := by
+theorem ILC_lcAll : [] ⊢ₕ (∀ₕ k φ c0,
+    fIsF c0 (allP (pv φ)) →ₕ LocClosedFm (ps (pv k)) (pv φ) →ₕ LocClosedFm (pv k) (pv c0)) 0 := by
   lc_simp; ha_intros; ha_split
   ha_build mono_JustLC
   all_goals (
@@ -377,7 +395,16 @@ theorem ILC_lcAll : [] ⊢ₕ (fAll fun k => fAll fun φ => fAll fun c0 => fImp 
     pf_search)
 
 set_option maxHeartbeats 0 in
-theorem invLC_lct : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fImp (LctH (pv x0) (pv x1)) (fOr (fEx fun j' => fAnds [fIsF x1 (bvP (pv j')), fLtH j' x0]) (fOr (fEx fun a' => fIsF x1 (pvP (pv a'))) (fOr (fIsF x1 zP) (fOr (fEx fun w' => fAnds [fIsF x1 (sP (pv w')), LctH (pv x0) (pv w')]) (fOr (fEx fun w' => fEx fun u' => fAnds [fIsF x1 (aP (pv w') (pv u')), LctH (pv x0) (pv w'), LctH (pv x0) (pv u')]) (fEx fun w' => fEx fun u' => fAnds [fIsF x1 (mP (pv w') (pv u')), LctH (pv x0) (pv w'), LctH (pv x0) (pv u')]))))))) 0 := by
+theorem invLC_lct : [] ⊢ₕ (∀ₕ x0 x1,
+    LocClosedTm (pv x0) (pv x1) →ₕ
+    (∃ₕ j', fAnds [fIsF x1 (bvP (pv j')), j' <ₕ x0]) ∨ₕ
+    (∃ₕ a', fIsF x1 (pvP (pv a'))) ∨ₕ
+    fIsF x1 zP ∨ₕ
+    (∃ₕ w', fAnds [fIsF x1 (sP (pv w')), LocClosedTm (pv x0) (pv w')]) ∨ₕ
+    (∃ₕ w' u',
+      fAnds [fIsF x1 (aP (pv w') (pv u')), LocClosedTm (pv x0) (pv w'), LocClosedTm (pv x0) (pv u')]) ∨ₕ
+    ∃ₕ w' u',
+      fAnds [fIsF x1 (mP (pv w') (pv u')), LocClosedTm (pv x0) (pv w'), LocClosedTm (pv x0) (pv u')]) 0 := by
   lc_simp; ha_intros; ha_split
   ha_inv
   ha_split
@@ -390,7 +417,19 @@ theorem invLC_lct : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fImp (LctH (pv x0) 
        all_goals pf_search)
 
 set_option maxHeartbeats 0 in
-theorem invLC_lcf : [] ⊢ₕ (fAll fun x0 => fAll fun x1 => fImp (LcfH (pv x0) (pv x1)) (fOr (fEx fun w' => fEx fun u' => fAnds [fIsF x1 (eqP (pv w') (pv u')), LctH (pv x0) (pv w'), LctH (pv x0) (pv u')]) (fOr (fIsF x1 botP) (fOr (fEx fun φ' => fEx fun ψ' => fAnds [fIsF x1 (andP (pv φ') (pv ψ')), LcfH (pv x0) (pv φ'), LcfH (pv x0) (pv ψ')]) (fOr (fEx fun φ' => fEx fun ψ' => fAnds [fIsF x1 (orP (pv φ') (pv ψ')), LcfH (pv x0) (pv φ'), LcfH (pv x0) (pv ψ')]) (fOr (fEx fun φ' => fEx fun ψ' => fAnds [fIsF x1 (impP (pv φ') (pv ψ')), LcfH (pv x0) (pv φ'), LcfH (pv x0) (pv ψ')]) (fOr (fEx fun φ' => fAnds [fIsF x1 (exP (pv φ')), LcfH (ps (pv x0)) (pv φ')]) (fEx fun φ' => fAnds [fIsF x1 (allP (pv φ')), LcfH (ps (pv x0)) (pv φ')])))))))) 0 := by
+theorem invLC_lcf : [] ⊢ₕ (∀ₕ x0 x1,
+    LocClosedFm (pv x0) (pv x1) →ₕ
+    (∃ₕ w' u',
+      fAnds [fIsF x1 (eqP (pv w') (pv u')), LocClosedTm (pv x0) (pv w'), LocClosedTm (pv x0) (pv u')]) ∨ₕ
+    fIsF x1 botP ∨ₕ
+    (∃ₕ φ' ψ',
+      fAnds [fIsF x1 (andP (pv φ') (pv ψ')), LocClosedFm (pv x0) (pv φ'), LocClosedFm (pv x0) (pv ψ')]) ∨ₕ
+    (∃ₕ φ' ψ',
+      fAnds [fIsF x1 (orP (pv φ') (pv ψ')), LocClosedFm (pv x0) (pv φ'), LocClosedFm (pv x0) (pv ψ')]) ∨ₕ
+    (∃ₕ φ' ψ',
+      fAnds [fIsF x1 (impP (pv φ') (pv ψ')), LocClosedFm (pv x0) (pv φ'), LocClosedFm (pv x0) (pv ψ')]) ∨ₕ
+    (∃ₕ φ', fAnds [fIsF x1 (exP (pv φ')), LocClosedFm (ps (pv x0)) (pv φ')]) ∨ₕ
+    ∃ₕ φ', fAnds [fIsF x1 (allP (pv φ')), LocClosedFm (ps (pv x0)) (pv φ')]) 0 := by
   lc_simp; ha_intros; ha_split
   ha_inv
   ha_split
